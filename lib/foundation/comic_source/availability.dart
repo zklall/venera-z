@@ -31,6 +31,7 @@ class SourceCheckResult {
     this.episode,
     this.imageKey,
     this.resultCount,
+    this.noSample = false,
     this.keyword,
     this.effectiveKeyword,
   });
@@ -41,6 +42,7 @@ class SourceCheckResult {
   final String? episode;
   final String? imageKey;
   final int? resultCount;
+  final bool noSample;
   final String? keyword;
   final String? effectiveKeyword;
   bool get passed => error == null && (readable || resultCount != null);
@@ -128,7 +130,7 @@ class SourceAvailabilityChecker {
       }
     }
     if (lastError != null) throw lastError;
-    throw StateError('No sample comics found. Enter a comic ID to check.');
+    return const [];
   }
 
   Future<List<Comic>> _catalogPage(ExplorePageData page) async {
@@ -196,6 +198,13 @@ class SourceAvailabilityChecker {
       final samples = id != null && id.isNotEmpty
           ? [Comic(id, '', id, null, null, '', source.key, null, null)]
           : await _catalog(source);
+      if (samples.isEmpty) {
+        return SourceCheckResult(
+          stage: stage,
+          noSample: true,
+          error: 'No sample comics found. Enter a comic ID to check.',
+        );
+      }
       if (source.loadComicInfo == null || source.loadComicPages == null) {
         throw StateError('This source does not support online reading');
       }
@@ -274,16 +283,97 @@ class SourceAvailabilityChecker {
   }
 }
 
+enum SourceCheckStatus { passed, noMatches, noSample, failed }
+
+class SourceCheckSnapshot {
+  const SourceCheckSnapshot(this.status, this.time);
+  final SourceCheckStatus status;
+  final DateTime time;
+}
+
+/// Store just the outcome, source version and time. Full results (including
+/// sample pages and custom queries) are only available in the current session.
+class SourceCheckHistory {
+  static final local = SourceCheckHistory();
+  Map<String, dynamic> _records = {};
+  VoidCallback? _persist;
+
+  void configure(Map<String, dynamic> records, VoidCallback persist) {
+    _records = records;
+    _persist = persist;
+  }
+
+  SourceCheckSnapshot? read(String key, String version) {
+    final record = _records[key];
+    if (record is! Map || record['version'] != version) return null;
+    final time = record['time'];
+    if (time is! int || time <= 0 || time > 8640000000000000) return null;
+    for (final status in SourceCheckStatus.values) {
+      if (status.name == record['status']) {
+        return SourceCheckSnapshot(
+          status,
+          DateTime.fromMillisecondsSinceEpoch(time),
+        );
+      }
+    }
+    return null;
+  }
+
+  void save(String key, String version, SourceCheckResult result) {
+    final status = result.passed
+        ? (result.resultCount == 0
+              ? SourceCheckStatus.noMatches
+              : SourceCheckStatus.passed)
+        : result.noSample
+        ? SourceCheckStatus.noSample
+        : SourceCheckStatus.failed;
+    _records[key] = {
+      'status': status.name,
+      'version': version,
+      'time': DateTime.now().millisecondsSinceEpoch,
+    };
+    _persist?.call();
+  }
+
+  void remove(String key) {
+    if (_records.remove(key) != null) _persist?.call();
+  }
+}
+
 class SourceCheckManager extends ChangeNotifier {
   SourceCheckManager({
     BackgroundTasks? tasks,
     SourceAvailabilityChecker? checker,
     this.forSearch = false,
-  }) : _tasks = tasks ?? BackgroundTasks.instance,
+    SourceCheckHistory? history,
+  }) : _history = history ?? SourceCheckHistory(),
+       _tasks = tasks ?? BackgroundTasks.instance,
        _checker = checker ?? SourceAvailabilityChecker();
 
-  static final instance = SourceCheckManager();
-  static final search = SourceCheckManager(forSearch: true);
+  static final instance = SourceCheckManager(history: SourceCheckHistory.local);
+  static final search = SourceCheckManager(
+    forSearch: true,
+    history: SourceCheckHistory.local,
+  );
+  final SourceCheckHistory _history;
+
+  bool supports(ComicSource source) {
+    if (!forSearch)
+      return source.loadComicInfo != null && source.loadComicPages != null;
+    final data = source.searchPageData;
+    return data?.loadPage != null || data?.loadNext != null;
+  }
+
+  String _key(String key) => forSearch ? 'source-search:$key' : taskKey(key);
+
+  SourceCheckSnapshot? lastCheck(ComicSource source) =>
+      _history.read(_key(source.key), source.version);
+
+  static void clearBoth(String key) {
+    instance.clear(key);
+    search.clear(key);
+  }
+
   static const defaultKeyword = 'One Piece';
   final bool forSearch;
   String get title => forSearch ? 'Check search'.tl : 'Check readability'.tl;
@@ -291,8 +381,8 @@ class SourceCheckManager extends ChangeNotifier {
       forSearch ? 'Checking search…'.tl : 'Checking readability…'.tl;
 
   static void checkBoth(ComicSource source) {
-    unawaited(instance.check(source));
-    if (source.searchPageData != null) unawaited(search.check(source));
+    if (instance.supports(source)) unawaited(instance.check(source));
+    if (search.supports(source)) unawaited(search.check(source));
   }
 
   final BackgroundTasks _tasks;
@@ -313,6 +403,7 @@ class SourceCheckManager extends ChangeNotifier {
       : null;
 
   void clear(String key) {
+    _history.remove(_key(key));
     _results.remove(key);
     _checkedSources.remove(key);
     // Invalidate the result without forgetting the in-flight network work.
@@ -329,6 +420,7 @@ class SourceCheckManager extends ChangeNotifier {
     ComicSource source, {
     String? comicId,
     String? keyword,
+    bool inBatch = false,
   }) {
     final running = _running[source.key];
     if (running != null) {
@@ -337,7 +429,12 @@ class SourceCheckManager extends ChangeNotifier {
       // An updated source needs its own check, after the old one finishes.
       return running.then((result) {
         if ((_generations[source.key] ?? 0) != generation) return result;
-        return check(source, comicId: comicId, keyword: keyword);
+        return check(
+          source,
+          comicId: comicId,
+          keyword: keyword,
+          inBatch: inBatch,
+        );
       });
     }
     _activeSources[source.key] = source;
@@ -346,6 +443,7 @@ class SourceCheckManager extends ChangeNotifier {
       source,
       forSearch ? (query.isEmpty ? defaultKeyword : query) : comicId,
       _generations[source.key] ?? 0,
+      inBatch,
     );
   }
 
@@ -353,52 +451,130 @@ class SourceCheckManager extends ChangeNotifier {
     ComicSource source,
     String? input,
     int generation,
+    bool inBatch,
   ) async {
     // Yield so the active future is registered before listeners rebuild.
     await Future<void>.delayed(Duration.zero);
     notifyListeners();
-    final result = await _tasks.run<SourceCheckResult>(
-      forSearch ? 'source-search:${source.key}' : taskKey(source.key),
-      '$title · ${source.name}',
-      (task) async {
-        SourceCheckResult result;
-        try {
-          result = forSearch
-              ? await _checker.checkSearch(source, input!)
-              : await _checker.check(
-                  source,
-                  comicId: input,
-                  onStage: (stage) {
-                    _stages[source.key] = stage;
-                    task.update(message: stage.label);
-                    notifyListeners();
-                  },
-                );
-        } catch (error) {
-          result = SourceCheckResult(
-            stage: forSearch
-                ? SourceCheckStage.search
-                : _stages[source.key] ?? SourceCheckStage.catalog,
-            error: error.toString(),
-          );
-        }
-        task.update(message: result.summary);
-        if (!result.passed) {
-          task.addError('${result.summary}\n${result.error ?? ""}');
-        }
-        return result;
-      },
-    );
-    if (identical(_activeSources[source.key], source)) {
+    Future<SourceCheckResult> perform(BackgroundTask? task) async {
+      SourceCheckResult result;
+      try {
+        result = forSearch
+            ? await _checker.checkSearch(source, input!)
+            : await _checker.check(
+                source,
+                comicId: input,
+                onStage: (stage) {
+                  _stages[source.key] = stage;
+                  task?.update(message: stage.label);
+                  notifyListeners();
+                },
+              );
+      } catch (error) {
+        result = SourceCheckResult(
+          stage: forSearch
+              ? SourceCheckStage.search
+              : _stages[source.key] ?? SourceCheckStage.catalog,
+          error: error.toString(),
+        );
+      }
+      task?.update(message: result.summary);
+      if (!result.passed) {
+        task?.addError('${result.summary}\n${result.error ?? ""}');
+      }
+      return result;
+    }
+
+    try {
+      final result = inBatch
+          ? await perform(null)
+          : await _tasks.run<SourceCheckResult>(
+              _key(source.key),
+              '$title · ${source.name}',
+              perform,
+            );
       if ((_generations[source.key] ?? 0) == generation) {
         _checkedSources[source.key] = source;
         _results[source.key] = result;
+        _history.save(_key(source.key), source.version, result);
       }
+      return result;
+    } finally {
       _running.remove(source.key);
       _activeSources.remove(source.key);
       _stages.remove(source.key);
       notifyListeners();
     }
-    return result;
+  }
+}
+
+/// One background task for the queue. Limit parallelism across sources and
+/// issue checks serially within each source to avoid bursts on the same site.
+class SourceCheckBatch {
+  SourceCheckBatch({
+    required this.tasks,
+    required this.search,
+    required this.reading,
+  });
+
+  static const taskKey = 'source-availability-all';
+  static final instance = SourceCheckBatch(
+    tasks: BackgroundTasks.instance,
+    search: SourceCheckManager.search,
+    reading: SourceCheckManager.instance,
+  );
+
+  final BackgroundTasks tasks;
+  final SourceCheckManager search;
+  final SourceCheckManager reading;
+
+  Future<void> start() {
+    final sources = ComicSource.visible();
+    if (sources.isEmpty) return Future.value();
+    return tasks.run<void>(taskKey, 'Check all sources'.tl, (task) async {
+      task.update(total: sources.length);
+      var next = 0;
+      var finished = 0;
+      var failed = 0;
+      var unverified = 0;
+
+      Future<void> worker() async {
+        while (!task.cancelRequested && next < sources.length) {
+          final source = sources[next++];
+          var hasFailure = false;
+          var verified = false;
+          var needsSample = false;
+          for (final manager in [search, reading]) {
+            if (task.cancelRequested) return;
+            if (!identical(ComicSource.find(source.key), source) ||
+                !ComicSourceManager().isVisible(source.key))
+              break;
+            if (!manager.supports(source)) continue;
+            final result = await manager.check(source, inBatch: true);
+            verified = true;
+            needsSample |= result.noSample;
+            hasFailure |= !result.passed && !result.noSample;
+          }
+          if (hasFailure) {
+            failed++;
+          } else if (needsSample || !verified) {
+            unverified++;
+          }
+          task.update(completed: ++finished);
+        }
+      }
+
+      await Future.wait(List.generate(3, (_) => worker()));
+      if (!task.cancelRequested) {
+        task.update(
+          message: 'Checked @total · @failed with errors · @pending unverified'
+              .tlParams({
+                'total': finished,
+                'failed': failed,
+                'pending': unverified,
+              }),
+        );
+      }
+    }, cancellable: true);
   }
 }

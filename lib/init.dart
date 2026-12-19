@@ -11,6 +11,7 @@ import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app_update_service.dart';
 import 'package:venera/foundation/update_schedule.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
+import 'package:venera/foundation/comic_source/availability.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
 import 'package:venera/foundation/js_engine.dart';
 import 'package:venera/foundation/log.dart';
@@ -91,6 +92,17 @@ Future<InitializationFailure?> init() async {
   } catch (e, s) {
     Log.error("init", "$e\n$s");
   }
+  final checks = appdata.implicitData['sourceCheckHistory'];
+  final records = checks is Map ? Map<String, dynamic>.from(checks) : <String, dynamic>{};
+  Timer? saveChecks;
+  SourceCheckHistory.local.configure(records, () {
+    appdata.implicitData['sourceCheckHistory'] = records;
+    // Group results that finish together into one local write.
+    saveChecks ??= Timer(const Duration(milliseconds: 400), () {
+      saveChecks = null;
+      appdata.writeImplicitData();
+    });
+  });
   final taskHistory = appdata.implicitData['backgroundTaskHistory'];
   BackgroundTasks.instance.configure(
     history: taskHistory is Map ? Map<String, dynamic>.from(taskHistory) : {},

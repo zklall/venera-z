@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/foundation/comic_source/availability.dart';
+import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/pages/comic_source_page.dart';
@@ -11,9 +13,30 @@ import 'support/test_translations.dart';
 
 class SourceFixture extends Fake implements ComicSource {
   int resets = 0;
+  @override
+  LoadComicFunc get loadComicInfo =>
+      (_) async => const Res.error('HTTP 403 private');
+  @override
+  LoadComicPagesFunc get loadComicPages =>
+      (_, _) async => const Res([]);
+  @override
+  List<ExplorePageData> get explorePages => [
+    ExplorePageData(
+      'Sample',
+      ExplorePageType.multiPageComicList,
+      (_) async => const Res.error('HTTP 403 private'),
+      null,
+      null,
+      null,
+    ),
+  ];
   final queries = <String>[];
   @override
-  late final searchPageData = SearchPageData(null, (query, page, options) async {
+  late final searchPageData = SearchPageData(null, (
+    query,
+    page,
+    options,
+  ) async {
     queries.add(query);
     if (query.contains(':')) return const Res.error('Search failed: 404');
     return const Res([]);
@@ -65,6 +88,8 @@ void main() {
     ComicSourceManager().add(source);
   });
   tearDown(() async {
+    SourceCheckManager.clearBoth(source.key);
+    BackgroundTasks.instance.clearFinished();
     ComicSourceManager().remove(source.key);
     appdata.settings['incognitoMode'] = false;
     appdata.settings['incognitoOnlySources'] = <String>[];
@@ -73,14 +98,52 @@ void main() {
   test('source privacy setting can be restored and saved', () async {
     await ComicSourceManager().setIncognitoOnly(source.key, true);
     expect(ComicSource.visible(), isNot(contains(source)));
-    expect(await File('${directory.path}/appdata.json').readAsString(), contains(source.key));
-    appdata.syncData({'settings': {'incognitoOnlySources': <String>[]}}, persist: false);
+    expect(
+      await File('${directory.path}/appdata.json').readAsString(),
+      contains(source.key),
+    );
+    appdata.syncData({
+      'settings': {'incognitoOnlySources': <String>[]},
+    }, persist: false);
     expect(ComicSource.visible(), isNot(contains(source)));
     await ComicSourceManager().setIncognitoOnly(source.key, false);
     expect(ComicSource.visible(), contains(source));
     final saved = await File('${directory.path}/appdata.json').readAsString();
     expect(saved, contains('incognitoOnlySources'));
   });
+  testWidgets(
+    'batch button updates both badges on collapsed rows and opens details',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 850);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          builder: (context, child) => OverlayWidget(child!),
+          home: const ComicSourcePage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('搜索 · 未检测'), findsOneWidget);
+      expect(find.text('阅读 · 未检测'), findsOneWidget);
+      await tester.tap(find.text('全部检测'));
+      await tester.pumpAndSettle();
+      expect(source.queries, [SourceCheckManager.defaultKeyword]);
+      expect(find.text('搜索 · 有响应'), findsOneWidget);
+      expect(find.text('阅读 · 异常'), findsOneWidget);
+      expect(find.text('清除设备信息'), findsNothing);
+      await tester.tap(find.text('阅读 · 异常'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('上次检测'), findsOneWidget);
+      expect(find.text('网站拒绝了访问'), findsOneWidget);
+      expect(find.textContaining('private'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('search and reading have independent checks', (tester) async {
     tester.view.physicalSize = const Size(600, 1000);
     tester.view.devicePixelRatio = 1;
@@ -98,7 +161,9 @@ void main() {
     expect(find.text('可用性检测'), findsOneWidget);
     expect(find.text('检测阅读可用性'), findsOneWidget);
     final tile = find.widgetWithText(ListTile, '检测搜索可用性');
-    await tester.tap(find.descendant(of: tile, matching: find.byType(TextButton)));
+    await tester.tap(
+      find.descendant(of: tile, matching: find.byType(TextButton)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('搜索有响应，未找到匹配项'), findsWidgets);
     await tester.enterText(find.byType(TextField), '标题:1');
@@ -157,9 +222,7 @@ void main() {
       expect(find.text('添加'), findsOneWidget);
     },
   );
-  testWidgets('source only appears while incognito is enabled', (
-    tester,
-  ) async {
+  testWidgets('source only appears while incognito is enabled', (tester) async {
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -198,5 +261,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(header, findsNothing);
   });
-
 }

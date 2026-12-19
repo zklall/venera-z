@@ -221,8 +221,8 @@ jobs:
           dart analyze --no-fatal-warnings \
             lib/foundation/app_error.dart lib/foundation/js_engine.dart \
             lib/foundation/comic_source/{availability,comic_source,parser,search}.dart \
-            lib/network/{copy_manga_limit,download}.dart lib/main.dart lib/utils/io.dart \
+            lib/network/{copy_manga_limit,download}.dart lib/main.dart lib/init.dart lib/utils/io.dart \
             lib/foundation/{app_update_service,local}.dart lib/pages/home_page.dart lib/components/{components,js_ui,background_tasks}.dart \
             lib/pages/{local_comics_page,downloading_page,extension_catalog_page,settings/settings_page,reader/reader}.dart \
             lib/pages/{aggregated_search_page,comic_source_page,search_result_page,source_check,search_page,explore_page,categories_page}.dart \
-            test/{comic_source_ui,copy_manga_limit,source_search}_test.dart test/support/source_fixture.dart
+            test/{comic_source_ui,copy_manga_limit,source_search,source_availability}_test.dart test/support/source_fixture.dart

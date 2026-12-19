@@ -4,6 +4,7 @@ import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
+import 'package:venera/foundation/comic_source/availability.dart';
 import 'package:venera/foundation/comic_source/mihon_source.dart';
 import 'package:venera/foundation/comic_source/mihon_catalog.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
@@ -89,6 +90,9 @@ class _ExtensionCatalogPageState extends State<ExtensionCatalogPage> {
     final current = ComicSource.all().whereType<MihonSource>().toList();
     final keys = current.map((s) => s.key).toSet();
     final previousKeys = previous.map((s) => s.key).toSet();
+    for (final key in previousKeys.difference(keys)) {
+      SourceCheckManager.clearBoth(key);
+    }
     appdata.settings['searchSources'] = <String>{
       for (final key
           in (appdata.settings['searchSources'] as List).cast<String>())

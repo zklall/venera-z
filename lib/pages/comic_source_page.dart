@@ -234,6 +234,7 @@ class ComicSourcePage extends StatelessWidget {
         backup: backup,
       );
       currentParser.registerParsedSource();
+      SourceCheckManager.clearBoth(source.key);
       manager.replace(candidate);
       SourceCheckManager.checkBoth(candidate);
       manager.setUpdateUrl(source.key, downloadUrl);
@@ -740,8 +741,7 @@ class _BodyState extends State<_Body> {
                 .toList();
             for (final item in removed) {
               ComicSourceManager().remove(item.key);
-              SourceCheckManager.instance.clear(item.key);
-              SourceCheckManager.search.clear(item.key);
+              SourceCheckManager.clearBoth(item.key);
             }
             appdata.settings['searchSources'] =
                 (appdata.settings['searchSources'] as List)
@@ -765,8 +765,7 @@ class _BodyState extends State<_Body> {
         var file = File(source.filePath);
         file.delete();
         ComicSourceManager().remove(source.key);
-        SourceCheckManager.instance.clear(source.key);
-        SourceCheckManager.search.clear(source.key);
+        SourceCheckManager.clearBoth(source.key);
         _validatePages();
         App.forceRebuild();
       },
@@ -798,6 +797,7 @@ class _BodyState extends State<_Body> {
               ),
               TextButton(
                 onPressed: () async {
+                  SourceCheckManager.clearBoth(source.key);
                   await ComicSourceManager().reload();
                   App.forceRebuild();
                 },
@@ -813,8 +813,9 @@ class _BodyState extends State<_Body> {
     }
     context.to(
       () => _EditFilePage(source.filePath, () async {
+        SourceCheckManager.clearBoth(source.key);
         await ComicSourceManager().reload();
-        setState(() {});
+        if (mounted) setState(() {});
       }),
     );
   }
@@ -909,6 +910,7 @@ class _BodyState extends State<_Body> {
                 'Installed sources'.tl,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (ComicSource.visible().isNotEmpty) const _CheckAllSourcesButton(),
               const _CheckUpdatesButton(),
             ],
           ),
@@ -1810,7 +1812,7 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
 
     return SliverMainAxisGroup(
       slivers: [
-        SliverPadding(padding: const EdgeInsets.only(top: 16)),
+        SliverPadding(padding: const EdgeInsets.only(top: 4)),
         SliverToBoxAdapter(
           child: ListTile(
             key: ValueKey('source-header-${source.key}'),
@@ -1946,6 +1948,19 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
           ),
         ),
         SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _SourceStatusBadge(source: source, manager: SourceCheckManager.search),
+                _SourceStatusBadge(source: source, manager: SourceCheckManager.instance),
+              ],
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
@@ -1961,9 +1976,8 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
         if (expanded) ...[
           _section('Source settings'.tl, Icons.tune, buildSourceSettings()),
           _section('Availability checks'.tl, Icons.fact_check_outlined, [
-            if (source.searchPageData != null)
-              _SourceCheckTile(source: source, manager: SourceCheckManager.search),
-            _SourceCheckTile(source: source, manager: SourceCheckManager.instance),
+            for (final manager in [SourceCheckManager.search, SourceCheckManager.instance])
+              if (manager.supports(source)) _SourceCheckTile(source: source, manager: manager),
           ]),
           _section('Account'.tl, Icons.person_outline, _buildAccount()),
         ],
