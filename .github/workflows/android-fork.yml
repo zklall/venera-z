@@ -4,6 +4,10 @@ run-name: Build fork Android APK
 on:
   workflow_dispatch:
     inputs:
+      unsigned:
+        description: Build for testing without a signing key (cannot be published)
+        type: boolean
+        default: false
       android_abi:
         description: Phone architecture
         type: choice
@@ -46,13 +50,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-venera-pub-
 
-      # Reuse the fork's development key for subsequent builds.
-      - uses: actions/cache@v4
+      # Only restore legacy signing caches. Never upload a private key to a cache.
+      - uses: actions/cache/restore@v4
+        if: ${{ !inputs.unsigned }}
         with:
           path: ${{ runner.temp }}/fork-signing
           key: android-fork-signing-v1-${{ github.repository_id }}
 
       - name: Prepare fork signing
+        if: ${{ !inputs.unsigned }}
         env:
           FORK_KEY_DIR: ${{ runner.temp }}/fork-signing
           FORK_KEYSTORE_BASE64: ${{ secrets.FORK_ANDROID_KEYSTORE_BASE64 }}
@@ -123,9 +129,11 @@ jobs:
         run: flutter pub get
 
       - name: Build phone release APK
-        run: flutter build apk --release --target-platform "$FORK_ANDROID_PLATFORM" --split-per-abi
+        run: flutter build apk --no-pub --release --target-platform "$FORK_ANDROID_PLATFORM" --split-per-abi
 
       - name: Verify APKs and record build details
+        env:
+          UNSIGNED: ${{ inputs.unsigned }}
         run: |
           set -euo pipefail
           apksigner_path="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
@@ -153,12 +161,18 @@ jobs:
             echo "Source commit: $GITHUB_SHA"
             echo 'Application: Venera Z'
             echo 'Package: com.github.zklall.venera.prime'
-            echo 'Signed with an independent fork development key.'
-            echo 'Install alongside Venera Prime; app data is separate.'
+            echo "Unsigned test build: $UNSIGNED"
             for apk in "$output_dir"/*.apk; do
               echo
               basename "$apk"
-              "$apksigner_path" verify --print-certs "$apk"
+              if [ "$UNSIGNED" = true ]; then
+                if "$apksigner_path" verify "$apk" >/dev/null 2>&1; then
+                  echo 'Unexpected signature on unsigned build'
+                  exit 1
+                fi
+              else
+                "$apksigner_path" verify --print-certs "$apk"
+              fi
               "$aapt_path" dump badging "$apk" | sed -n '1p;/^application-label:/p'
               sha256sum "$apk"
             done
@@ -166,8 +180,9 @@ jobs:
           cat "$output_dir/build-info.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
+        id: apk
         with:
-          name: android-fork-${{ env.FORK_ANDROID_ABI }}-apk
+          name: android-fork-${{ env.FORK_ANDROID_ABI }}-${{ inputs.unsigned && 'unsigned-apk' || 'apk' }}
           path: |
             build/app/outputs/apk/release/*.apk
             build/app/outputs/apk/release/build-info.txt
@@ -184,6 +199,7 @@ jobs:
             test/incognito_test.dart test/mihon_source_test.dart
 
       - name: Analyze source changes
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         run: |
           dart analyze --no-fatal-warnings \
             lib/foundation/app_error.dart lib/foundation/js_engine.dart \
