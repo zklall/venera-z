@@ -95,7 +95,9 @@ void main() {
     'independent tasks can report readable and failed search together',
     () async {
       final tasks = BackgroundTasks();
-      final checker = SourceAvailabilityChecker(loadImage: (_, _, _) async {});
+      final checker = SourceAvailabilityChecker(
+        loadImage: (_, _, _, _) async {},
+      );
       final reading = SourceCheckManager(tasks: tasks, checker: checker);
       final search = SourceCheckManager(
         tasks: tasks,
