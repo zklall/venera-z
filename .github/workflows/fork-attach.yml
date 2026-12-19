@@ -75,8 +75,9 @@ jobs:
           Path(f"Venera-Z-{version}-arm64-v8a.apk").write_bytes(data)
           PY
           signer="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
-          "$signer" verify --print-certs Venera-Z-*.apk > cert.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 478fe5e2fd6c6d869c7476fdeb2d7a109bec98ad738cb2f4d6edba3bd08597c8' cert.txt
+          "$signer" verify --verbose --print-certs Venera-Z-*.apk | tee cert.txt
+          grep -F 'certificate SHA-256 digest:' cert.txt | awk '{print $NF}' | sort -u > fingerprints.txt
+          test "$(cat fingerprints.txt)" = '478fe5e2fd6c6d869c7476fdeb2d7a109bec98ad738cb2f4d6edba3bd08597c8'
           "$(dirname "$signer")/aapt" dump badging Venera-Z-*.apk > badging.txt
           grep -F "package: name='com.github.zklall.venera.prime' " badging.txt | grep -F "versionName='${RELEASE_TAG#v}'"
           grep -Fx "native-code: 'arm64-v8a'" badging.txt
