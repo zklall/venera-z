@@ -51,6 +51,7 @@ import 'package:venera/utils/chapter_visibility.dart';
 import 'package:venera/utils/chapter_order.dart';
 import 'package:venera/utils/chapter_navigation.dart';
 import 'package:venera/components/chapter_order_button.dart';
+import 'package:venera/components/chapter_section_tabs.dart';
 import 'package:venera/utils/reader_appearance.dart';
 import 'package:venera/utils/reader_page_layout.dart';
 import 'package:venera/utils/reader_spread_geometry.dart';

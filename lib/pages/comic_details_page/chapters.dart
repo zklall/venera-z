@@ -29,47 +29,38 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
 
   bool showAll = false;
 
-  late History? history;
-
-  late ComicChapters chapters;
-
-  @override
-  void initState() {
-    super.initState();
-    history = widget.history;
-  }
+  ChapterSection? _section;
+  int? _lastEpisode;
 
   @override
   void didChangeDependencies() {
-    state = context.findAncestorStateOfType<_ComicPageState>()!;
-    chapters = state.comic.chapters!;
     super.didChangeDependencies();
-  }
-
-  @override
-  void didUpdateWidget(covariant _NormalComicChapters oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    setState(() {
-      history = widget.history;
-    });
+    state = context.findAncestorStateOfType<_ComicPageState>()!;
   }
 
   @override
   Widget build(BuildContext context) {
+    final chapters = state.comic.chapters!;
+    final history = widget.history;
+    final indexes = ChapterVisibility.flat(
+      chapters,
+      hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
+    );
+    final sections = ChapterSections.split(chapters, indexes);
+    final current = (history?.ep ?? 0) - 1;
+    if (_lastEpisode != current) {
+      _section = null;
+      _lastEpisode = current;
+    }
+    final selected =
+        _section ?? sections?.containing(current) ?? ChapterSection.volumes;
+    final titles = chapters.titles.toList();
+    final visible = ChapterOrder.forComic(
+      state.widget.id,
+      state.widget.sourceKey,
+    ).apply(sections?.indexes(selected) ?? indexes, titles);
     return SliverLayoutBuilder(
       builder: (context, constrains) {
-        final visible =
-            ChapterOrder.forComic(
-              state.widget.id,
-              state.widget.sourceKey,
-            ).apply(
-              ChapterVisibility.flat(
-                chapters,
-                hideDuplicates:
-                    appdata.settings['hideDuplicateChapters'] == true,
-              ),
-              chapters.titles,
-            );
         int length = visible.length;
         bool canShowAll = showAll;
         if (!showAll) {
@@ -106,17 +97,30 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                 ),
               ),
             ),
+            if (sections != null)
+              SliverToBoxAdapter(
+                child: ChapterSectionTabs(
+                  sections: sections,
+                  selected: selected,
+                  onChanged: (section) {
+                    if (section == selected) return;
+                    setState(() {
+                      _section = section;
+                      showAll = false;
+                    });
+                  },
+                ),
+              ),
             SliverGrid(
               delegate: SliverChildBuilderDelegate(childCount: length, (
                 context,
                 i,
               ) {
                 final rawIndex = visible[i];
-                var key = chapters.ids.elementAt(rawIndex);
-                var value = chapters[key]!;
-                bool visited = (history?.readEpisode ?? {}).contains(
-                  rawIndex + 1,
-                );
+                final value = titles[rawIndex];
+                final visited =
+                    history?.readEpisode.contains((rawIndex + 1).toString()) ??
+                    false;
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
                   child: Material(
@@ -129,7 +133,9 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Center(
                           child: Text(
-                            value.displayText,
+                            sections == null
+                                ? value.displayText
+                                : chapterSectionTitle(value),
                             maxLines: 1,
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
@@ -161,7 +167,7 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                         showAll = true;
                       });
                     },
-                    label: Text("${"Show all".tl} (${chapters.length})"),
+                    label: Text("${"Show all".tl} (${visible.length})"),
                   ).paddingTop(12),
                 ),
               ),

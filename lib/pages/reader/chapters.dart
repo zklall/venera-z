@@ -13,21 +13,29 @@ class _ChaptersViewState extends State<_ChaptersView> {
   late final ScrollController _scrollController;
 
   var downloaded = <String>[];
+  late final List<int> _indexes;
+  late final ChapterSections? _sections;
+  late ChapterSection _section;
+
+  List<int> get _visible => widget.reader.chapterOrder.apply(
+    _sections?.indexes(_section) ?? _indexes,
+    widget.reader.widget.chapters!.titles,
+  );
 
   @override
   void initState() {
     super.initState();
     final chapters = widget.reader.widget.chapters!;
-    final ordered = widget.reader.chapterOrder.apply(
-      ChapterVisibility.flat(
-        chapters,
-        hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
-      ),
-      chapters.titles,
+    _indexes = ChapterVisibility.flat(
+      chapters,
+      hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
     );
-    int epIndex = ordered.indexOf(widget.reader.chapter - 1) - 1;
+    _sections = ChapterSections.split(chapters, _indexes);
+    final current = widget.reader.chapter - 1;
+    _section = _sections?.containing(current) ?? ChapterSection.volumes;
+    final previous = _visible.indexOf(current) - 1;
     _scrollController = ScrollController(
-      initialScrollOffset: (epIndex * 48.0 + 52).clamp(0, double.infinity),
+      initialScrollOffset: (previous * 48.0).clamp(0, double.infinity),
     );
     var local = LocalManager().find(widget.reader.cid, widget.reader.type);
     if (local != null) {
@@ -36,58 +44,76 @@ class _ChaptersViewState extends State<_ChaptersView> {
   }
 
   @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    var chapters = widget.reader.widget.chapters!;
-    final visible = widget.reader.chapterOrder.apply(
-      ChapterVisibility.flat(
-        chapters,
-        hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
-      ),
-      chapters.titles,
-    );
-    var current = widget.reader.chapter - 1;
+    final chapters = widget.reader.widget.chapters!;
+    final sections = _sections;
+    final visible = _visible;
+    final current = widget.reader.chapter - 1;
+    void onOrderChanged() {
+      setState(() {});
+      widget.reader.update();
+    }
+
     return Scaffold(
-      body: SmoothCustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          SliverAppbar(
-            style: AppbarStyle.shadow,
-            title: Text("Chapters".tl),
-            actions: [
-              ChapterReadingOrderButton(
-                comicId: widget.reader.cid,
-                sourceKey: widget.reader.type.sourceKey,
-                onChanged: () {
-                  setState(() {});
-                  widget.reader.update();
-                },
-              ),
-              ChapterOrderButton(
-                comicId: widget.reader.cid,
-                sourceKey: widget.reader.type.sourceKey,
-                onChanged: () {
-                  setState(() {});
-                  widget.reader.update();
-                },
-              ),
-            ],
+      appBar: Appbar(
+        style: AppbarStyle.shadow,
+        title: Text("Chapters".tl),
+        actions: [
+          ChapterReadingOrderButton(
+            comicId: widget.reader.cid,
+            sourceKey: widget.reader.type.sourceKey,
+            onChanged: onOrderChanged,
           ),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final rawIndex = visible[index];
-              var chapter = chapters.titles.elementAt(rawIndex);
-              return _ChapterListTile(
-                onTap: () {
-                  widget.reader.toChapter(rawIndex + 1);
-                  Navigator.of(context).pop();
-                },
-                title: chapter.displayText,
-                isActive: current == rawIndex,
-                isDownloaded: downloaded.contains(
-                  chapters.ids.elementAt(rawIndex),
+          ChapterOrderButton(
+            comicId: widget.reader.cid,
+            sourceKey: widget.reader.type.sourceKey,
+            onChanged: onOrderChanged,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (sections != null)
+            ChapterSectionTabs(
+              sections: sections,
+              selected: _section,
+              onChanged: (section) {
+                if (_section == section) return;
+                setState(() => _section = section);
+                _scrollController.jumpTo(0);
+              },
+            ),
+          Expanded(
+            child: SmoothCustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final rawIndex = visible[index];
+                    var chapter = chapters.titles.elementAt(rawIndex);
+                    return _ChapterListTile(
+                      onTap: () {
+                        widget.reader.toChapter(rawIndex + 1);
+                        Navigator.of(context).pop();
+                      },
+                      title: sections == null
+                          ? chapter.displayText
+                          : chapterSectionTitle(chapter),
+                      isActive: current == rawIndex,
+                      isDownloaded: downloaded.contains(
+                        chapters.ids.elementAt(rawIndex),
+                      ),
+                    );
+                  }, childCount: visible.length),
                 ),
-              );
-            }, childCount: visible.length),
+              ],
+            ),
           ),
         ],
       ),
