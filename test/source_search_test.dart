@@ -38,7 +38,7 @@ void main() {
     'empty title results split and merge unique comics across pages',
     () async {
       for (final separator in [':', '：', ' — ', ' - ']) {
-        final title = '复仇者联盟${separator}时间耗尽';
+        final title = '复仇者联盟$separator时间耗尽';
         final calls = <String>[];
         final data = SearchPageData(null, (query, page, filters) async {
           calls.add('$query-$page-${filters.single}');
