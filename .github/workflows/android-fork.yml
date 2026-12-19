@@ -204,6 +204,7 @@ jobs:
       - name: Test source search, reading and rate limits
         run: |
           flutter test --no-pub --reporter expanded \
+            test/chapter_visibility_test.dart test/chapter_title_sort_test.dart test/chapter_order_test.dart \
             test/source_search_test.dart test/copy_manga_limit_test.dart \
             test/source_availability_test.dart test/source_recovery_test.dart \
             test/app_error_test.dart test/network_cache_status_test.dart \
@@ -219,6 +220,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           dart analyze --no-fatal-warnings \
+            lib/components/chapter_section_tabs.dart lib/utils/chapter_visibility.dart lib/pages/comic_details_page/chapters.dart lib/pages/reader/chapters.dart \
             lib/foundation/app_error.dart lib/foundation/js_engine.dart \
             lib/foundation/comic_source/{availability,comic_source,parser,search}.dart \
             lib/network/{copy_manga_limit,download}.dart lib/main.dart lib/init.dart lib/utils/io.dart \

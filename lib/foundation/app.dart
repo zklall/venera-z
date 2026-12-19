@@ -16,7 +16,7 @@ export "context.dart";
 
 class _App {
   final name = "Venera Z";
-  final version = "2.7.3";
+  final version = "2.7.4";
 
   bool get isAndroid => Platform.isAndroid;
 
