@@ -9,11 +9,13 @@ import 'package:venera/utils/image_codec.dart';
 import 'package:venera/utils/translations.dart';
 
 import 'comic_source.dart';
+import 'search.dart';
 
-enum SourceCheckStage { catalog, details, pages, image }
+enum SourceCheckStage { catalog, details, pages, image, search }
 
 extension SourceCheckStageLabel on SourceCheckStage {
   String get label => switch (this) {
+    SourceCheckStage.search => 'Search'.tl,
     SourceCheckStage.catalog => 'Comic list'.tl,
     SourceCheckStage.details => 'Comic details'.tl,
     SourceCheckStage.pages => 'Chapter pages'.tl,
@@ -28,6 +30,9 @@ class SourceCheckResult {
     this.comic,
     this.episode,
     this.imageKey,
+    this.resultCount,
+    this.keyword,
+    this.effectiveKeyword,
   });
 
   final SourceCheckStage stage;
@@ -35,6 +40,22 @@ class SourceCheckResult {
   final Comic? comic;
   final String? episode;
   final String? imageKey;
+  final int? resultCount;
+  final String? keyword;
+  final String? effectiveKeyword;
+  bool get passed => error == null && (readable || resultCount != null);
+  String get summary {
+    if (error != null) {
+      return 'Check failed at @stage'.tlParams({'stage': stage.label});
+    }
+    if (stage == SourceCheckStage.search) {
+      return resultCount == 0
+          ? 'Search responded, no matches'.tl
+          : 'Search returned @count results'.tlParams({'count': resultCount!});
+    }
+    return 'Readable'.tl;
+  }
+
   bool get readable => stage == SourceCheckStage.image && error == null;
 }
 
@@ -130,6 +151,36 @@ class SourceAvailabilityChecker {
 
   // A timeout stops waiting, but source callbacks and image downloads do not
   // expose cancellation here. Do not advertise this check as cancellable.
+  Future<SourceCheckResult> checkSearch(
+    ComicSource source,
+    String keyword,
+  ) async {
+    final data = source.searchPageData;
+    if (data == null || (data.loadPage == null && data.loadNext == null)) {
+      return SourceCheckResult(
+        stage: SourceCheckStage.search,
+        error: 'Search is not supported'.tl,
+      );
+    }
+    final search = SourceSearch(data, keyword);
+    try {
+      final result = await search.first().timeout(timeout);
+      return SourceCheckResult(
+        stage: SourceCheckStage.search,
+        keyword: keyword,
+        effectiveKeyword: search.effectiveKeyword,
+        error: result.errorMessage,
+        resultCount: result.error ? null : result.data.length,
+      );
+    } catch (error) {
+      return SourceCheckResult(
+        stage: SourceCheckStage.search,
+        keyword: keyword,
+        error: error.toString(),
+      );
+    }
+  }
+
   Future<SourceCheckResult> check(
     ComicSource source, {
     String? comicId,
@@ -227,10 +278,23 @@ class SourceCheckManager extends ChangeNotifier {
   SourceCheckManager({
     BackgroundTasks? tasks,
     SourceAvailabilityChecker? checker,
+    this.forSearch = false,
   }) : _tasks = tasks ?? BackgroundTasks.instance,
        _checker = checker ?? SourceAvailabilityChecker();
 
   static final instance = SourceCheckManager();
+  static final search = SourceCheckManager(forSearch: true);
+  static const defaultKeyword = 'One Piece';
+  final bool forSearch;
+  String get title => forSearch ? 'Check search'.tl : 'Check readability'.tl;
+  String get progress =>
+      forSearch ? 'Checking search…'.tl : 'Checking readability…'.tl;
+
+  static void checkBoth(ComicSource source) {
+    unawaited(instance.check(source));
+    if (source.searchPageData != null) unawaited(search.check(source));
+  }
+
   final BackgroundTasks _tasks;
   final SourceAvailabilityChecker _checker;
   final _results = <String, SourceCheckResult>{};
@@ -261,7 +325,11 @@ class SourceCheckManager extends ChangeNotifier {
 
   bool isChecking(String key) => _running.containsKey(key);
 
-  Future<SourceCheckResult> check(ComicSource source, {String? comicId}) {
+  Future<SourceCheckResult> check(
+    ComicSource source, {
+    String? comicId,
+    String? keyword,
+  }) {
     final running = _running[source.key];
     if (running != null) {
       if (identical(_activeSources[source.key], source)) return running;
@@ -269,51 +337,55 @@ class SourceCheckManager extends ChangeNotifier {
       // An updated source needs its own check, after the old one finishes.
       return running.then((result) {
         if ((_generations[source.key] ?? 0) != generation) return result;
-        return check(source, comicId: comicId);
+        return check(source, comicId: comicId, keyword: keyword);
       });
     }
     _activeSources[source.key] = source;
+    final query = keyword?.trim() ?? "";
     return _running[source.key] = _run(
       source,
-      comicId,
+      forSearch ? (query.isEmpty ? defaultKeyword : query) : comicId,
       _generations[source.key] ?? 0,
     );
   }
 
   Future<SourceCheckResult> _run(
     ComicSource source,
-    String? comicId,
+    String? input,
     int generation,
   ) async {
     // Yield so the active future is registered before listeners rebuild.
     await Future<void>.delayed(Duration.zero);
     notifyListeners();
     final result = await _tasks.run<SourceCheckResult>(
-      taskKey(source.key),
-      '${"Check readability".tl} · ${source.name}',
+      forSearch ? 'source-search:${source.key}' : taskKey(source.key),
+      '$title · ${source.name}',
       (task) async {
         SourceCheckResult result;
         try {
-          result = await _checker.check(
-            source,
-            comicId: comicId,
-            onStage: (stage) {
-              _stages[source.key] = stage;
-              task.update(message: stage.label);
-              notifyListeners();
-            },
-          );
+          result = forSearch
+              ? await _checker.checkSearch(source, input!)
+              : await _checker.check(
+                  source,
+                  comicId: input,
+                  onStage: (stage) {
+                    _stages[source.key] = stage;
+                    task.update(message: stage.label);
+                    notifyListeners();
+                  },
+                );
         } catch (error) {
           result = SourceCheckResult(
-            stage: _stages[source.key] ?? SourceCheckStage.catalog,
+            stage: forSearch
+                ? SourceCheckStage.search
+                : _stages[source.key] ?? SourceCheckStage.catalog,
             error: error.toString(),
           );
         }
-        final message = result.readable
-            ? 'Readable'.tl
-            : 'Check failed at @stage'.tlParams({'stage': result.stage.label});
-        task.update(message: message);
-        if (!result.readable) task.addError('$message\n${result.error ?? ""}');
+        task.update(message: result.summary);
+        if (!result.passed) {
+          task.addError('${result.summary}\n${result.error ?? ""}');
+        }
         return result;
       },
     );

@@ -1,31 +1,21 @@
 part of 'comic_source_page.dart';
 
-String _sourceCheckStageLabel(SourceCheckStage stage) => stage.label;
-
 class _SourceCheckTile extends StatelessWidget {
-  const _SourceCheckTile({required this.source});
+  const _SourceCheckTile({required this.source, required this.manager});
+  final SourceCheckManager manager;
   final ComicSource source;
 
   @override
   Widget build(BuildContext context) {
-    final manager = SourceCheckManager.instance;
     return AnimatedBuilder(
       animation: manager,
       builder: (context, _) {
         final result = manager.resultFor(source);
         final checking = manager.isChecking(source.key);
         return ListTile(
-          title: Text('Check readability'.tl),
+          title: Text(manager.title),
           subtitle: Text(
-            checking
-                ? 'Checking readability…'.tl
-                : result == null
-                ? 'Not checked'.tl
-                : result.readable
-                ? 'Readable'.tl
-                : 'Check failed at @stage'.tlParams({
-                    'stage': _sourceCheckStageLabel(result.stage),
-                  }),
+            checking ? manager.progress : result?.summary ?? 'Not checked'.tl,
           ),
           leading: checking
               ? const SizedBox(
@@ -36,14 +26,15 @@ class _SourceCheckTile extends StatelessWidget {
               : Icon(
                   result == null
                       ? Icons.help_outline
-                      : result.readable
+                      : result.passed
                       ? Icons.check_circle_outline
                       : Icons.error_outline,
                 ),
           trailing: TextButton(
             onPressed: () => showDialog(
               context: context,
-              builder: (_) => _SourceCheckDialog(source: source),
+              builder: (_) =>
+                  _SourceCheckDialog(source: source, manager: manager),
             ),
             child: Text('Check'.tl),
           ),
@@ -54,7 +45,8 @@ class _SourceCheckTile extends StatelessWidget {
 }
 
 class _SourceCheckDialog extends StatefulWidget {
-  const _SourceCheckDialog({required this.source});
+  const _SourceCheckDialog({required this.source, required this.manager});
+  final SourceCheckManager manager;
   final ComicSource source;
 
   @override
@@ -62,33 +54,38 @@ class _SourceCheckDialog extends StatefulWidget {
 }
 
 class _SourceCheckDialogState extends State<_SourceCheckDialog> {
-  final _id = TextEditingController();
+  final _input = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    if (SourceCheckManager.instance.resultFor(widget.source) == null) {
-      unawaited(SourceCheckManager.instance.check(widget.source));
+    final manager = widget.manager;
+    final result = manager.resultFor(widget.source);
+    if (manager.forSearch) {
+      _input.text = result?.keyword ?? SourceCheckManager.defaultKeyword;
+    }
+    if (result == null) {
+      unawaited(manager.check(widget.source));
     }
   }
 
   @override
   void dispose() {
-    _id.dispose();
+    _input.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final source = widget.source;
-    final manager = SourceCheckManager.instance;
+    final manager = widget.manager;
     return AnimatedBuilder(
       animation: manager,
       builder: (context, _) {
         final result = manager.resultFor(source);
         final checking = manager.isChecking(source.key);
         return AlertDialog(
-          title: Text('${'Check readability'.tl} · ${source.name}'),
+          title: Text('${manager.title} · ${source.name}'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -96,32 +93,30 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Checks a sample comic, its chapter and an image using your current source settings.'
-                        .tl,
-                  ),
-                  const SizedBox(height: 12),
                   TextField(
-                    controller: _id,
+                    controller: _input,
                     enabled: !checking,
                     decoration: InputDecoration(
-                      labelText: 'Comic ID (optional)'.tl,
+                      labelText: manager.forSearch
+                          ? 'Keyword'.tl
+                          : 'Comic ID (optional)'.tl,
                     ),
                   ),
                   const SizedBox(height: 12),
                   if (checking) ...[
                     const LinearProgressIndicator(),
-                    Text('Checking readability…'.tl),
+                    Text(manager.progress),
                     if (manager.stageFor(source.key) case final stage?)
-                      Text(_sourceCheckStageLabel(stage)),
+                      Text(stage.label),
                   ] else if (result != null) ...[
-                    Text(
-                      result.readable
-                          ? 'Readable'.tl
-                          : 'Check failed at @stage'.tlParams({
-                              'stage': _sourceCheckStageLabel(result.stage),
-                            }),
-                    ),
+                    Text(result.summary),
+                    if (result.effectiveKeyword != null &&
+                        result.effectiveKeyword != result.keyword)
+                      Text(
+                        'Retried with “@keyword”'.tlParams({
+                          'keyword': result.effectiveKeyword!,
+                        }),
+                      ),
                     if (result.comic != null) Text(result.comic!.title),
                     if (result.error != null) ErrorNotice(error: result.error!),
                     if (result.readable)
@@ -136,7 +131,8 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
                             result.episode ?? '0',
                             1,
                           ),
-                          errorBuilder: (_, error, _) => ErrorNotice(error: error),
+                          errorBuilder: (_, error, _) =>
+                              ErrorNotice(error: error),
                         ),
                       ),
                   ],
@@ -153,7 +149,11 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
               onPressed: checking
                   ? null
                   : () {
-                      unawaited(manager.check(source, comicId: _id.text));
+                      unawaited(
+                        manager.forSearch
+                            ? manager.check(source, keyword: _input.text)
+                            : manager.check(source, comicId: _input.text),
+                      );
                     },
               child: Text('Check again'.tl),
             ),

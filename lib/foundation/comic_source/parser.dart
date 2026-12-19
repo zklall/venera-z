@@ -842,9 +842,20 @@ class ComicSourceParser {
   LoadComicFunc? _parseLoadComicFunc() {
     return (id) async {
       try {
-        var res = await _runReadCode("""
+        Future<dynamic> load() => _runReadCode("""
           ComicSource.sources.$_registryKey.comic.loadInfo(${jsonEncode(id)})
         """);
+        final host = switch (_key) {
+          'copy_manga' || 'copy_manga_multi_accounts' =>
+            ComicSource.find(_key!)
+                ?.settingValue('base_url')
+                ?.toString()
+                .toLowerCase(),
+          _ => null,
+        };
+        final res = host == null
+            ? await load()
+            : await CopyMangaLimit.instance.load(host, load);
         if (res is! Map<String, dynamic>) throw "Invalid data";
         res['comicId'] = id;
         res['sourceKey'] = _key;

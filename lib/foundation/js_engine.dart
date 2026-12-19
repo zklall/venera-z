@@ -27,6 +27,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/js_pool.dart';
 import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cookie_jar.dart';
+import 'package:venera/network/copy_manga_limit.dart';
 import 'package:venera/network/proxy.dart';
 import 'package:venera/utils/init.dart';
 
@@ -176,18 +177,8 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
             String key = message["key"];
             String settingKey = message["setting_key"];
             var source = ComicSource.find(key)!;
-            var savedSettings = source.data["settings"];
-            if (savedSettings is Map && savedSettings[settingKey] != null) {
-              return savedSettings[settingKey];
-            }
-            var settingDefinitions = source.settings ?? const {};
-            var definition = settingDefinitions[settingKey];
-            if (definition != null) {
-              var defaultValue = (definition as dynamic)["default"];
-              if (defaultValue != null) {
-                return defaultValue;
-              }
-            }
+            final value = source.settingValue(settingKey);
+            if (value != null) return value;
             Log.warning(
               "JsEngine",
               "Setting not found for comic source $key: $settingKey",
@@ -280,6 +271,9 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
 
     Map<String, String> headers = {};
 
+    if (response != null && response.statusCode == 210) {
+      CopyMangaLimit.instance.observe(response);
+    }
     response?.headers.forEach(
       (name, values) => headers[name] = values.join(','),
     );

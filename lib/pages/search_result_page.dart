@@ -3,6 +3,7 @@ import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
+import 'package:venera/foundation/comic_source/search.dart';
 import 'package:venera/foundation/global_state.dart';
 import 'package:venera/pages/search_page.dart';
 import 'package:venera/utils/ext.dart';
@@ -35,6 +36,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
   late List<String> options;
 
   late String text;
+  SourceSearch? _session;
 
   OverlayEntry? get suggestionOverlay => suggestionsController.entry;
 
@@ -144,7 +146,15 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
   @override
   Widget build(BuildContext context) {
-    var source = ComicSource.find(sourceKey);
+    final data = ComicSource.find(sourceKey)!.searchPageData!;
+    final previous = _session;
+    if (previous == null ||
+        previous.source != data ||
+        previous.keyword != text ||
+        !previous.options.isEqualTo(options)) {
+      _session = SourceSearch(data, text, options);
+    }
+    final session = _session!;
     return ComicList(
       key: Key(text + options.toString() + sourceKey),
       errorLeading: AppSearchBar(
@@ -156,24 +166,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
         onChanged: onChanged,
         action: buildAction(),
       ),
-      loadPage: source!.searchPageData!.loadPage == null
-          ? null
-          : (i) {
-              return source.searchPageData!.loadPage!(
-                text,
-                i,
-                options,
-              );
-            },
-      loadNext: source.searchPageData!.loadNext == null
-          ? null
-          : (i) {
-              return source.searchPageData!.loadNext!(
-                text,
-                i,
-                options,
-              );
-            },
+      loadPage: data.loadPage == null ? null : session.loadPage,
+      loadNext: data.loadNext == null ? null : session.loadNext,
     );
   }
 

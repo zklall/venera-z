@@ -5,11 +5,19 @@ import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
+import 'package:venera/foundation/res.dart';
 import 'package:venera/pages/comic_source_page.dart';
 import 'support/test_translations.dart';
 
 class SourceFixture extends Fake implements ComicSource {
   int resets = 0;
+  final queries = <String>[];
+  @override
+  late final searchPageData = SearchPageData(null, (query, page, options) async {
+    queries.add(query);
+    if (query.contains(':')) return const Res.error('Search failed: 404');
+    return const Res([]);
+  }, null);
   @override
   String get key => 'ui_fixture';
   @override
@@ -73,6 +81,33 @@ void main() {
     final saved = await File('${directory.path}/appdata.json').readAsString();
     expect(saved, contains('incognitoOnlySources'));
   });
+  testWidgets('search and reading have independent checks', (tester) async {
+    tester.view.physicalSize = const Size(600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: const ComicSourcePage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('source-header-ui_fixture')));
+    await tester.pumpAndSettle();
+    expect(find.text('检测阅读可用性'), findsOneWidget);
+    final tile = find.widgetWithText(ListTile, '检测搜索可用性');
+    await tester.tap(find.descendant(of: tile, matching: find.byType(TextButton)));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索有响应，未找到匹配项'), findsWidgets);
+    await tester.enterText(find.byType(TextField), '标题:1');
+    await tester.tap(find.text('重新检测'));
+    await tester.pumpAndSettle();
+    expect(source.queries, ['One Piece', '标题:1', '标题1']);
+    expect(find.text('已改用“标题1”重试'), findsOneWidget);
+    expect(find.text('尚未检测', skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('source entry actions are named and settings expand on demand', (
     tester,
   ) async {

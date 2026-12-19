@@ -2,6 +2,7 @@ import 'package:venera/foundation/comic_source/comic_source.dart';
 
 ComicSource sourceFixture({
   List<ExplorePageData> explore = const [],
+  SearchPageData? search,
   LoadComicFunc? details,
   LoadComicPagesFunc? pages,
 }) => ComicSource(
@@ -12,7 +13,7 @@ ComicSource sourceFixture({
   null,
   null,
   explore,
-  null,
+  search,
   null,
   details,
   null,

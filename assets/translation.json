@@ -1,5 +1,12 @@
 {
   "zh_CN": {
+    "Check search": "检测搜索可用性",
+    "Checking search…": "正在检测搜索…",
+    "Search returned @count results": "搜索正常，找到 @count 条结果",
+    "Search responded, no matches": "搜索有响应，未找到匹配项",
+    "Search is not supported": "该源不支持搜索",
+    "Retried with “@keyword”": "已改用“@keyword”重试",
+    "Copy Manga is limiting detail requests. Try again in @seconds seconds.": "拷贝漫画限制了详情请求，请在 @seconds 秒后重试。",
     "Show only in incognito mode": "仅无痕模式显示",
     "Show in all modes": "所有模式显示",
     "Choose two pages for a spread": "选择两页组成跨页",
@@ -803,6 +810,13 @@
     "Update Venera Z or the source extension, then try again.": "请更新 Venera Z 或漫画源扩展后重试。"
   },
   "zh_TW": {
+    "Check search": "檢測搜尋可用性",
+    "Checking search…": "正在檢測搜尋…",
+    "Search returned @count results": "搜尋正常，找到 @count 筆結果",
+    "Search responded, no matches": "搜尋有回應，未找到符合項目",
+    "Search is not supported": "此來源不支援搜尋",
+    "Retried with “@keyword”": "已改用「@keyword」重試",
+    "Copy Manga is limiting detail requests. Try again in @seconds seconds.": "拷貝漫畫限制了詳情請求，請在 @seconds 秒後重試。",
     "Show only in incognito mode": "僅無痕模式顯示",
     "Show in all modes": "所有模式顯示",
     "Choose two pages for a spread": "選擇兩頁組成跨頁",

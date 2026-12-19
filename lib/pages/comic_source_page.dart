@@ -235,7 +235,7 @@ class ComicSourcePage extends StatelessWidget {
       );
       currentParser.registerParsedSource();
       manager.replace(candidate);
-      unawaited(SourceCheckManager.instance.check(candidate));
+      SourceCheckManager.checkBoth(candidate);
       manager.setUpdateUrl(source.key, downloadUrl);
       manager.removeAvailableUpdate(source.key);
       manager.setUpdateState(source.key, ComicSourceUpdateState.success);
@@ -740,6 +740,8 @@ class _BodyState extends State<_Body> {
                 .toList();
             for (final item in removed) {
               ComicSourceManager().remove(item.key);
+              SourceCheckManager.instance.clear(item.key);
+              SourceCheckManager.search.clear(item.key);
             }
             appdata.settings['searchSources'] =
                 (appdata.settings['searchSources'] as List)
@@ -764,6 +766,7 @@ class _BodyState extends State<_Body> {
         file.delete();
         ComicSourceManager().remove(source.key);
         SourceCheckManager.instance.clear(source.key);
+        SourceCheckManager.search.clear(source.key);
         _validatePages();
         App.forceRebuild();
       },
@@ -1018,7 +1021,7 @@ class _BodyState extends State<_Body> {
       sourceFileName: fileName,
     );
     _addAllPagesWithComicSource(comicSource);
-    unawaited(SourceCheckManager.instance.check(comicSource));
+    SourceCheckManager.checkBoth(comicSource);
     await appdata.saveData();
     App.forceRebuild();
   }
@@ -1058,7 +1061,7 @@ Future<void> _installSourceFromLibrary(String url, String libraryId) async {
       sourceFileName: fileName,
     );
     _addAllPagesWithComicSource(source);
-    unawaited(SourceCheckManager.instance.check(source));
+    SourceCheckManager.checkBoth(source);
     await appdata.saveData();
     App.forceRebuild();
   } catch (e, s) {
@@ -1954,7 +1957,19 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
           SliverToBoxAdapter(
             child: Column(children: buildSourceSettings().toList()),
           ),
-          SliverToBoxAdapter(child: _SourceCheckTile(source: source)),
+          if (source.searchPageData != null)
+            SliverToBoxAdapter(
+              child: _SourceCheckTile(
+                source: source,
+                manager: SourceCheckManager.search,
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: _SourceCheckTile(
+              source: source,
+              manager: SourceCheckManager.instance,
+            ),
+          ),
           SliverToBoxAdapter(child: Column(children: _buildAccount().toList())),
         ],
       ],

@@ -12,6 +12,7 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/res.dart';
+import 'package:venera/network/copy_manga_limit.dart';
 import 'package:venera/pages/category_comics_page.dart';
 import 'package:venera/pages/search_result_page.dart';
 import 'package:venera/utils/data_sync.dart';
@@ -523,6 +524,12 @@ class ComicSource {
       }
     }
     return newMap;
+  }
+
+  dynamic settingValue(String name) {
+    final saved = data['settings'];
+    if (saved is Map && saved[name] != null) return saved[name];
+    return settings?[name]?['default'];
   }
 
   /// Uses only the source's explicit reset action; never deletes account data.

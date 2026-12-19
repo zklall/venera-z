@@ -7,12 +7,16 @@ class AppErrorInfo {
     this.titleKey,
     this.messageKey, {
     this.canAutoRetry = false,
+    this.retrySeconds,
   });
   final String titleKey;
   final String messageKey;
   final bool canAutoRetry;
+  final int? retrySeconds;
   String get title => titleKey.tl;
-  String get message => messageKey.tl;
+  String get message => retrySeconds == null
+      ? messageKey.tl
+      : messageKey.tlParams({'seconds': retrySeconds!});
 
   static bool isTechnical(String text) =>
       statusCode(text) != null ||
@@ -24,14 +28,14 @@ class AppErrorInfo {
 
   static int? statusCode(Object error) {
     final raw = error.toString();
-    if (RegExp(r'^\s*(?:HTTP\s*)?[45]\d{2}\s*$').hasMatch(raw)) {
+    if (RegExp(r'^\s*(?:HTTP\s*)?(?:210|[45]\d{2})\s*$').hasMatch(raw)) {
       return int.parse(raw.replaceAll(RegExp(r'[^0-9]'), ''));
     }
     int? status = error is DioException ? error.response?.statusCode : null;
     return status ??
         int.tryParse(
           RegExp(
-                r'(?:invalid\s+status\s+code\s*:?\s*|status\s+code\s+(?:of\s+)?|statuscode\s*[:=]\s*|http(?:\s+error)?\s+)(\d{3})\b',
+                r'(?:search\s+failed\s*:\s*|invalid\s+status\s+code\s*:?\s*|status\s+code\s+(?:of\s+)?|statuscode\s*[:=]\s*|http(?:\s+error)?\s+)(\d{3})\b',
                 caseSensitive: false,
               ).firstMatch(raw)?.group(1) ??
               '',
@@ -156,6 +160,14 @@ class AppErrorInfo {
       );
     }
     if (status == 210) {
+      final wait = RegExp(r'CopyManga HTTP 210 retry-after=(\d+)').firstMatch(raw);
+      if (wait != null) {
+        return AppErrorInfo(
+          'Too many requests',
+          'Copy Manga is limiting detail requests. Try again in @seconds seconds.',
+          retrySeconds: int.tryParse(wait.group(1)!),
+        );
+      }
       return const AppErrorInfo(
         'The source temporarily refused the request',
         'Wait a while before trying again. If this continues, check the source website for access restrictions and update the source.',
