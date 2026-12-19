@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       unsigned:
-        description: Build for testing without a signing key (cannot be published)
+        description: Build a verified unsigned APK for offline signing
         type: boolean
         default: false
       android_abi:
@@ -24,11 +24,12 @@ permissions:
 
 jobs:
   android:
+    if: ${{ !inputs.tests_only }}
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
       FORK_ANDROID_ABI: ${{ inputs.android_abi || 'arm64-v8a' }}
-      FORK_SIGNING_SHA256: 6db7d944002ffc1a5fe2e33f0f186877355251a4184ca55512dac3c722fdc1b7
+      FORK_SIGNING_SHA256: 478fe5e2fd6c6d869c7476fdeb2d7a109bec98ad738cb2f4d6edba3bd08597c8
     steps:
       - uses: actions/checkout@v4
 
@@ -40,53 +41,20 @@ jobs:
           cache: true
 
       - uses: actions/setup-java@v5
-        if: ${{ !inputs.tests_only }}
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
-        if: ${{ !inputs.tests_only }}
 
-      - name: Cache Dart and Flutter packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-venera-pub-${{ hashFiles('pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-venera-pub-
-
-      # Only restore legacy signing caches. Never upload a private key to a cache.
-      - uses: actions/cache/restore@v4
-        if: ${{ !inputs.tests_only && !inputs.unsigned }}
-        with:
-          path: ${{ runner.temp }}/fork-signing
-          key: android-fork-signing-v1-${{ github.repository_id }}
-
-      - name: Prepare fork signing
-        if: ${{ !inputs.tests_only && !inputs.unsigned }}
+      - name: Check signing configuration
+        if: ${{ !inputs.unsigned }}
         env:
-          FORK_KEY_DIR: ${{ runner.temp }}/fork-signing
-          FORK_KEYSTORE_BASE64: ${{ secrets.FORK_ANDROID_KEYSTORE_BASE64 }}
+          HAS_SIGNING: ${{ secrets.FORK_ANDROID_KEYSTORE_BASE64 != '' && secrets.FORK_ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
-          set -euo pipefail
-          mkdir -p "$FORK_KEY_DIR"
-          if [ -n "$FORK_KEYSTORE_BASE64" ]; then
-            printf '%s' "$FORK_KEYSTORE_BASE64" | base64 --decode > "$FORK_KEY_DIR/fork.jks"
-          fi
-          test -f "$FORK_KEY_DIR/fork.jks" || { echo 'Restore the existing fork signing key before building'; exit 1; }
-          certificate_sha="$(keytool -exportcert -keystore "$FORK_KEY_DIR/fork.jks" \
-            -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)"
-          test "$certificate_sha" = "$FORK_SIGNING_SHA256"
-          cat > android/key.properties <<EOF
-          storeFile=$FORK_KEY_DIR/fork.jks
-          storePassword=android
-          keyAlias=androiddebugkey
-          keyPassword=android
-          EOF
+          test "$HAS_SIGNING" = true || { echo 'Configure release secrets or select offline signing'; exit 1; }
 
       - name: Configure fork identity and phone architecture
-        if: ${{ !inputs.tests_only }}
         run: |
           python3 - <<'PY'
           import os
@@ -120,12 +88,16 @@ jobs:
           assert manifest.read_text().count('android:label="Venera Z"') == 1
           PY
 
+      - name: Prepare unchanged Rust library
+        id: rust
+        run: python3 tool/prepare_rhttp.py
+
       - name: Set up Rust toolchain
-        if: ${{ !inputs.tests_only }}
+        if: steps.rust.outputs.reused != 'true'
         run: rustup show
 
       - name: Cache Rust dependencies and Android build outputs
-        if: ${{ !inputs.tests_only }}
+        if: steps.rust.outputs.reused != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -134,15 +106,30 @@ jobs:
             build/rhttp/build
           key: ${{ runner.os }}-venera-rust-${{ env.FORK_ANDROID_ABI }}-${{ hashFiles('pubspec.lock', 'rust-toolchain.toml', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Install Flutter dependencies
-        run: flutter pub get
+      - name: Enable parallel Gradle projects
+        run: |
+          printf '\norg.gradle.parallel=true\norg.gradle.workers.max=4\n' >> android/gradle.properties
 
       - name: Build phone release APK
-        if: ${{ !inputs.tests_only }}
         run: flutter build apk --release --target-platform "$FORK_ANDROID_PLATFORM" --split-per-abi
 
+      - name: Sign release with repository secrets
+        if: ${{ !inputs.unsigned }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FORK_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FORK_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/venera.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          cert="$(keytool -exportcert -keystore "$key" -storepass:env KEYSTORE_PASSWORD -alias venera-z | sha256sum | cut -d' ' -f1)"
+          test "$cert" = "$FORK_SIGNING_SHA256"
+          signer="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$signer" sign --ks "$key" --ks-key-alias venera-z --ks-pass env:KEYSTORE_PASSWORD build/app/outputs/apk/release/*.apk
+
       - name: Verify APKs and record build details
-        if: ${{ !inputs.tests_only }}
         env:
           UNSIGNED: ${{ inputs.unsigned }}
         run: |
@@ -162,6 +149,9 @@ jobs:
           assert abis == {os.environ['FORK_ANDROID_ABI']}, abis
           print('Verified single APK and requested native architecture:', abis)
           PY
+          if [ "${{ steps.rust.outputs.reused }}" = true ]; then
+            unzip -p "$output_dir"/*.apk lib/arm64-v8a/librhttp.so | sha256sum | grep -q '^a06d223e5b0753a32a94d5681d158de1704e82d9937cc14b12dbb7189eedc042 '
+          fi
           python3 tool/check_android_type_signatures.py "$output_dir"/*.apk
           api_jar=build/mihon-runtime/intermediates/runtime_library_classes_jar/release/bundleLibRuntimeToJarRelease/classes.jar
           if [ ! -f "$api_jar" ]; then
@@ -191,7 +181,6 @@ jobs:
           cat "$output_dir/build-info.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.tests_only }}
         id: apk
         with:
           name: android-fork-${{ env.FORK_ANDROID_ABI }}-${{ inputs.unsigned && 'unsigned-apk' || 'apk' }}
@@ -201,6 +190,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+      - run: flutter pub get
       - name: Test source search, reading and rate limits
         run: |
           flutter test --no-pub --reporter expanded \
@@ -216,7 +216,7 @@ jobs:
             test/settings_navigation_test.dart test/home_layout_test.dart test/download_retry_test.dart
 
       - name: Analyze source changes
-        if: ${{ !cancelled() && (inputs.tests_only || steps.apk.outcome == 'success') }}
+        if: ${{ !cancelled() }}
         run: |
           dart analyze --no-fatal-warnings \
             lib/foundation/app_error.dart lib/foundation/js_engine.dart \
