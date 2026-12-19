@@ -56,17 +56,18 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   int currentPage = -1;
+  int get selectedPage => currentPage < 0 && enableTwoViews ? 0 : currentPage;
 
   ColorScheme get colors => Theme.of(context).colorScheme;
 
   bool get enableTwoViews => context.width > 720;
 
   final categories = <String>[
-    "Explore",
+    "Browsing and search",
     "Reading",
     "Appearance",
     "Local Favorites",
-    "APP",
+    "App and data",
     "Network",
     "About",
     "Debug",
@@ -181,14 +182,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget buildCategories() {
     Widget buildItem(String name, int id) {
-      final bool selected = id == currentPage;
+      final bool selected = id == selectedPage;
 
       Widget content = AnimatedContainer(
         key: ValueKey(id),
         duration: const Duration(milliseconds: 200),
         width: double.infinity,
-        height: 46,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? colors.primaryContainer.toOpacity(0.36) : null,
           border: Border(
@@ -202,8 +203,7 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             Icon(icons[id]),
             const SizedBox(width: 16),
-            Text(name, style: ts.s16),
-            const Spacer(),
+            Expanded(child: Text(name, style: ts.s16)),
             if (selected) const Icon(Icons.arrow_right),
           ],
         ),
@@ -234,14 +234,13 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget buildRight() {
-    if (currentPage == -1) {
-      return const SizedBox();
-    }
+    final page = selectedPage;
     return Navigator(
+      key: ValueKey(page),
       onGenerateRoute: (settings) {
         return PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) {
-            return _buildSettingsContent(currentPage);
+            return _buildSettingsContent(page);
           },
           transitionDuration: Duration.zero,
         );

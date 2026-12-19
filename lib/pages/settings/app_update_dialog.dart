@@ -54,7 +54,9 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       Navigator.pop(context);
       final message = switch (task.status) {
         BackgroundTaskStatus.failed =>
-          task.message.isNotEmpty ? task.message : 'Update failed'.tl,
+          task.errors.isNotEmpty
+              ? AppErrorInfo.from(task.errors.last).summary
+              : 'Update failed'.tl,
         BackgroundTaskStatus.cancelled => 'Cancelled'.tl,
         BackgroundTaskStatus.completed
             when AppUpdateService.instance.readyFile != null =>
@@ -66,7 +68,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       App.rootContext.showMessage(message: message);
     } catch (error, stack) {
       Log.error('App update', error, stack);
-      if (mounted) setState(() => _error = '${'Update failed'.tl}\n$error');
+      if (mounted) setState(() => _error = AppErrorInfo.from(error).summary);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -12,21 +12,20 @@ class _ExploreSettingsState extends State<ExploreSettings> {
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Explore".tl)),
+        SliverAppbar(title: Text("Browsing and search".tl)),
+        _SettingPartTitle(
+          title: 'Start page and tabs'.tl,
+          icon: Icons.dashboard_outlined,
+        ),
         SelectSetting(
-          title: "Display mode of comic tile".tl,
-          settingKey: "comicDisplayMode",
+          title: "Initial Page".tl,
+          settingKey: "initialPage",
           optionTranslation: {
-            "detailed": "Detailed".tl,
-            "brief": "Brief".tl,
+            '0': "Home Page".tl,
+            '1': "Favorites Page".tl,
+            '2': "Explore Page".tl,
+            '3': "Categories Page".tl,
           },
-        ).toSliver(),
-        _SliderSetting(
-          title: "Size of comic tile".tl,
-          settingsIndex: "comicTileScale",
-          interval: 0.05,
-          min: 0.5,
-          max: 1.5,
         ).toSliver(),
         _PopupWindowSetting(
           title: "Explore Pages".tl,
@@ -40,36 +39,17 @@ class _ExploreSettingsState extends State<ExploreSettings> {
           title: "Network Favorite Pages".tl,
           builder: setFavoritesPagesWidget,
         ).toSliver(),
+        _SettingPartTitle(title: 'Search'.tl, icon: Icons.search),
         _PopupWindowSetting(
           title: "Search Sources".tl,
           builder: setSearchSourcesWidget,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Show favorite status on comic tile".tl,
-          settingKey: "showFavoriteStatusOnTile",
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Show history on comic tile".tl,
-          settingKey: "showHistoryStatusOnTile",
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Reverse default chapter order".tl,
-          settingKey: "reverseChapterOrder",
-        ).toSliver(),
-        _PopupWindowSetting(
-          title: "Keyword blocking".tl,
-          builder: () => const _ManageBlockingWordView(),
-        ).toSliver(),
-        _PopupWindowSetting(
-          title: "Comment keyword blocking".tl,
-          builder: () => const _ManageBlockingCommentWordView(),
         ).toSliver(),
         SelectSetting(
           title: "Default Search Target".tl,
           settingKey: "defaultSearchTarget",
           optionTranslation: {
             '_aggregated_': "Aggregated".tl,
-            ...((){
+            ...(() {
               var map = <String, String>{};
               for (var c in ComicSource.visible()) {
                 map[c.key] = c.name;
@@ -88,16 +68,10 @@ class _ExploreSettingsState extends State<ExploreSettings> {
             'japanese': "Japanese",
           },
         ).toSliver(),
-        SelectSetting(
-          title: "Initial Page".tl,
-          settingKey: "initialPage",
-          optionTranslation: {
-            '0': "Home Page".tl,
-            '1': "Favorites Page".tl,
-            '2': "Explore Page".tl,
-            '3': "Categories Page".tl,
-          },
-        ).toSliver(),
+        _SettingPartTitle(
+          title: 'Comic cards and lists'.tl,
+          icon: Icons.view_agenda_outlined,
+        ),
         SelectSetting(
           title: "Display mode of comic list".tl,
           settingKey: "comicListDisplayMode",
@@ -105,6 +79,42 @@ class _ExploreSettingsState extends State<ExploreSettings> {
             "paging": "Paging".tl,
             "Continuous": "Continuous".tl,
           },
+        ).toSliver(),
+        SelectSetting(
+          title: "Display mode of comic tile".tl,
+          settingKey: "comicDisplayMode",
+          optionTranslation: {"detailed": "Detailed".tl, "brief": "Brief".tl},
+        ).toSliver(),
+        _SliderSetting(
+          title: "Size of comic tile".tl,
+          settingsIndex: "comicTileScale",
+          interval: 0.05,
+          min: 0.5,
+          max: 1.5,
+        ).toSliver(),
+        _SwitchSetting(
+          title: "Show favorite status on comic tile".tl,
+          settingKey: "showFavoriteStatusOnTile",
+        ).toSliver(),
+        _SwitchSetting(
+          title: "Show history on comic tile".tl,
+          settingKey: "showHistoryStatusOnTile",
+        ).toSliver(),
+        _SwitchSetting(
+          title: "Reverse default chapter order".tl,
+          settingKey: "reverseChapterOrder",
+        ).toSliver(),
+        _SettingPartTitle(
+          title: 'Content filters'.tl,
+          icon: Icons.filter_alt_outlined,
+        ),
+        _PopupWindowSetting(
+          title: "Keyword blocking".tl,
+          builder: () => const _ManageBlockingWordView(),
+        ).toSliver(),
+        _PopupWindowSetting(
+          title: "Comment keyword blocking".tl,
+          builder: () => const _ManageBlockingCommentWordView(),
         ).toSliver(),
       ],
     );
@@ -157,44 +167,47 @@ class _ManageBlockingWordViewState extends State<_ManageBlockingWordView> {
       builder: (context) {
         var controller = TextEditingController();
         String? error;
-        return StatefulBuilder(builder: (context, setState) {
-          return ContentDialog(
-            title: "Add keyword".tl,
-            content: TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                label: Text("Keyword".tl),
-                errorText: error,
-              ),
-              onChanged: (s) {
-                if (error != null) {
-                  setState(() {
-                    error = null;
-                  });
-                }
-              },
-            ).paddingHorizontal(12),
-            actions: [
-              Button.filled(
-                onPressed: () {
-                  if (appdata.settings["blockedWords"]
-                      .contains(controller.text)) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return ContentDialog(
+              title: "Add keyword".tl,
+              content: TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  label: Text("Keyword".tl),
+                  errorText: error,
+                ),
+                onChanged: (s) {
+                  if (error != null) {
                     setState(() {
-                      error = "Keyword already exists".tl;
+                      error = null;
                     });
-                    return;
                   }
-                  appdata.settings["blockedWords"].add(controller.text);
-                  appdata.saveData();
-                  this.setState(() {});
-                  context.pop();
                 },
-                child: Text("Add".tl),
-              ),
-            ],
-          );
-        });
+              ).paddingHorizontal(12),
+              actions: [
+                Button.filled(
+                  onPressed: () {
+                    if (appdata.settings["blockedWords"].contains(
+                      controller.text,
+                    )) {
+                      setState(() {
+                        error = "Keyword already exists".tl;
+                      });
+                      return;
+                    }
+                    appdata.settings["blockedWords"].add(controller.text);
+                    appdata.saveData();
+                    this.setState(() {});
+                    context.pop();
+                  },
+                  child: Text("Add".tl),
+                ),
+              ],
+            );
+          },
+        );
       },
     );
   }
@@ -286,7 +299,8 @@ class _ManageBlockingCommentWordView extends StatefulWidget {
       _ManageBlockingCommentWordViewState();
 }
 
-class _ManageBlockingCommentWordViewState extends State<_ManageBlockingCommentWordView> {
+class _ManageBlockingCommentWordViewState
+    extends State<_ManageBlockingCommentWordView> {
   @override
   Widget build(BuildContext context) {
     assert(appdata.settings["blockedCommentWords"] is List);
@@ -324,44 +338,49 @@ class _ManageBlockingCommentWordViewState extends State<_ManageBlockingCommentWo
       builder: (context) {
         var controller = TextEditingController();
         String? error;
-        return StatefulBuilder(builder: (context, setState) {
-          return ContentDialog(
-            title: "Add keyword".tl,
-            content: TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                label: Text("Keyword".tl),
-                errorText: error,
-              ),
-              onChanged: (s) {
-                if (error != null) {
-                  setState(() {
-                    error = null;
-                  });
-                }
-              },
-            ).paddingHorizontal(12),
-            actions: [
-              Button.filled(
-                onPressed: () {
-                  if (appdata.settings["blockedCommentWords"]
-                      .contains(controller.text)) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return ContentDialog(
+              title: "Add keyword".tl,
+              content: TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  label: Text("Keyword".tl),
+                  errorText: error,
+                ),
+                onChanged: (s) {
+                  if (error != null) {
                     setState(() {
-                      error = "Keyword already exists".tl;
+                      error = null;
                     });
-                    return;
                   }
-                  appdata.settings["blockedCommentWords"].add(controller.text);
-                  appdata.saveData();
-                  this.setState(() {});
-                  context.pop();
                 },
-                child: Text("Add".tl),
-              ),
-            ],
-          );
-        });
+              ).paddingHorizontal(12),
+              actions: [
+                Button.filled(
+                  onPressed: () {
+                    if (appdata.settings["blockedCommentWords"].contains(
+                      controller.text,
+                    )) {
+                      setState(() {
+                        error = "Keyword already exists".tl;
+                      });
+                      return;
+                    }
+                    appdata.settings["blockedCommentWords"].add(
+                      controller.text,
+                    );
+                    appdata.saveData();
+                    this.setState(() {});
+                    context.pop();
+                  },
+                  child: Text("Add".tl),
+                ),
+              ],
+            );
+          },
+        );
       },
     );
   }

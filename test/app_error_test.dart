@@ -101,9 +101,40 @@ void main() {
       );
     },
   );
-  testWidgets('raw error is hidden until diagnostic details are expanded', (
-    tester,
-  ) async {
+  test('unknown failures never echo source data or credentials', () {
+    for (final raw in [
+      'private marker',
+      'Authorization: Bearer private-marker',
+      '{"code":402,"message":"private-marker"}',
+      '<html>private-marker</html>',
+      'CopyManga HTTP 210 retry-after=9876543210987654321 private-marker',
+      'file:///data/private-marker',
+    ]) {
+      final info = AppErrorInfo.from(raw);
+      expect(info.summary, isNot(contains('private')));
+      expect(info.summary, isNot(contains('987654')));
+    }
+    expect(
+      AppErrorInfo.from('{"code":402}').title,
+      'Access restricted by the website',
+    );
+    expect(
+      AppErrorInfo.from('HTTP/1.1 429 Too Many Requests').title,
+      'Too many requests',
+    );
+    expect(AppErrorInfo.from('状态码：403').title, 'The website refused access');
+    expect(AppErrorInfo.from('TimeoutException').title, 'Connection timed out');
+    expect(
+      AppErrorInfo.from('Invalid image data').title,
+      'This image could not be displayed',
+    );
+    expect(
+      AppErrorInfo.from('invalid catalog URL').title,
+      'Cannot add this source library',
+    );
+  });
+
+  testWidgets('raw errors are absent from the recovery page', (tester) async {
     const raw =
         'TypeError: cannot read property name of undefined\nat loadInfo (CopyManga:717:35)';
     var retries = 0;
@@ -127,9 +158,8 @@ void main() {
     );
     await tester.tap(find.text('Retry'));
     expect(retries, 1);
-    await tester.tap(find.text('Diagnostic details'));
-    await tester.pumpAndSettle();
-    expect(find.text(raw), findsOneWidget);
+    expect(find.text('Diagnostic details'), findsNothing);
+    expect(find.text(raw), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
@@ -169,36 +199,33 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets(
-    'large text can scroll to recovery and diagnostics on a narrow screen',
-    (tester) async {
-      tester.view.physicalSize = const Size(320, 480);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
-            child: child!,
-          ),
-          home: NetworkError(
-            message: 'Invalid status code: 402',
-            withAppbar: false,
-            retry: () {},
-          ),
+  testWidgets('large text can scroll to recovery actions on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
         ),
-      );
-      await tester.ensureVisible(find.text('Retry'));
-      await tester.ensureVisible(find.text('Diagnostic details'));
-      await tester.tap(find.text('Diagnostic details'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Export logs'));
-      expect(tester.takeException(), isNull);
-    },
-  );
+        home: NetworkError(
+          message: 'Invalid status code: 402',
+          withAppbar: false,
+          retry: () {},
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Retry'));
+    expect(find.text('Diagnostic details'), findsNothing);
+    expect(find.text('Export logs'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('disposing during a network retry stops further requests', (
     tester,
   ) async {

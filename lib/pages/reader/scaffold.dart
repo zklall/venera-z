@@ -17,7 +17,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
 
   static const kTopBarHeight = 56.0;
 
-  static const kBottomBarHeight = 105.0;
+  static const kBottomBarHeight = 120.0;
 
   bool get isOpen => _isOpen;
 
@@ -425,7 +425,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
       update();
     } catch (e, stackTrace) {
       Log.error("Image Favorite", e, stackTrace);
-      showToast(message: e.toString(), context: context, seconds: 1);
+      if (context.mounted) context.showError(error: e);
     }
   }
 
@@ -435,177 +435,247 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
         : isReversed;
     // Use maxPage for display (excluding chapter comments page)
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
-    var text = "E${context.reader.chapter} : P$displayPage";
-    if (context.reader.widget.chapters == null) {
-      text = "P$displayPage";
+    Widget tool(String label, Widget button) {
+      // Keep the whole tile (including its caption) inside the button hit area.
+      return SizedBox(
+        width: 64,
+        height: 60,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              child: button,
+            ),
+            IgnorePointer(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     final buttons = [
       if (context.reader.twoPageSpread)
-        PopupMenuButton<String>(
-          key: const Key('reader-spread-options'),
-          tooltip: 'Spread layout'.tl,
-          icon: const Icon(Icons.menu_book_outlined),
-          enabled: context.reader.canShiftImages,
-          onSelected: (value) {
-            if (value == 'pair') {
-              openSpreadPairPicker();
-              return;
-            }
-            final reader = context.reader;
-            final start = reader.imageLayout.range(reader.page).$1;
-            final kind =
-                value == 'alignedPair' &&
-                    reader.alignedSpreadPairs.contains(start)
-                ? 'pair'
-                : value;
-            reader.setSpreadOverride(kind == 'auto' ? null : kind);
-            update();
-          },
-          itemBuilder: (context) {
-            final (start, end) = this.context.reader.imageLayout.range(
-              this.context.reader.page,
-            );
-            return [
-              if (this.context.reader.images!.length >= 2)
-                CheckedPopupMenuItem<String>(
-                  value: 'pair',
-                  checked: this.context.reader.joinedSpreadPairs.contains(
-                    start,
+        tool(
+          'Spread'.tl,
+          PopupMenuButton<String>(
+            key: const Key('reader-spread-options'),
+            padding: const EdgeInsets.only(bottom: 16),
+            tooltip: 'Spread layout'.tl,
+            icon: const Icon(Icons.menu_book_outlined),
+            enabled: context.reader.canShiftImages,
+            onSelected: (value) {
+              if (value == 'pair') {
+                openSpreadPairPicker();
+                return;
+              }
+              final reader = context.reader;
+              final start = reader.imageLayout.range(reader.page).$1;
+              final kind =
+                  value == 'alignedPair' &&
+                      reader.alignedSpreadPairs.contains(start)
+                  ? 'pair'
+                  : value;
+              reader.setSpreadOverride(kind == 'auto' ? null : kind);
+              update();
+            },
+            itemBuilder: (context) {
+              final (start, end) = this.context.reader.imageLayout.range(
+                this.context.reader.page,
+              );
+              return [
+                if (this.context.reader.images!.length >= 2)
+                  CheckedPopupMenuItem<String>(
+                    value: 'pair',
+                    checked: this.context.reader.joinedSpreadPairs.contains(
+                      start,
+                    ),
+                    child: Text('Choose two pages for a spread'.tl),
                   ),
-                  child: Text('Choose two pages for a spread'.tl),
-                ),
-              if (end - start == 2) ...[
-                CheckedPopupMenuItem<String>(
-                  value: 'alignedPair',
-                  checked: this.context.reader.alignedSpreadPairs.contains(
-                    start,
+                if (end - start == 2) ...[
+                  CheckedPopupMenuItem<String>(
+                    value: 'alignedPair',
+                    checked: this.context.reader.alignedSpreadPairs.contains(
+                      start,
+                    ),
+                    child: Text('Align this spread seam'.tl),
                   ),
-                  child: Text('Align this spread seam'.tl),
-                ),
-              ],
-              if (end - start == 1) ...[
+                ],
+                if (end - start == 1) ...[
+                  CheckedPopupMenuItem<String>(
+                    value: 'spread',
+                    checked: false,
+                    child: Text('Show image across both pages'.tl),
+                  ),
+                  CheckedPopupMenuItem<String>(
+                    value: 'page',
+                    checked: false,
+                    child: Text('Treat image as one page'.tl),
+                  ),
+                ],
                 CheckedPopupMenuItem<String>(
-                  value: 'spread',
+                  value: 'auto',
                   checked: false,
-                  child: Text('Show image across both pages'.tl),
+                  child: Text('Reset spread layout'.tl),
                 ),
-                CheckedPopupMenuItem<String>(
-                  value: 'page',
-                  checked: false,
-                  child: Text('Treat image as one page'.tl),
-                ),
-              ],
-              CheckedPopupMenuItem<String>(
-                value: 'auto',
-                checked: false,
-                child: Text('Reset spread layout'.tl),
-              ),
-            ];
-          },
-        ),
-      IconButton(
-        key: const Key('reader-page-margin-toggle'),
-        tooltip: 'Page margin'.tl,
-        isSelected: _showPageMargin,
-        icon: const Icon(Icons.horizontal_distribute),
-        onPressed: () => setState(() => _showPageMargin = !_showPageMargin),
-      ),
-      if (context.reader.imagesPerPage > 1) ...[
-        IconButton(
-          key: const Key('reader-previous-image'),
-          tooltip: 'Previous image'.tl,
-          icon: Icon(
-            context.reader.mode == ReaderMode.galleryTopToBottom
-                ? Icons.arrow_upward
-                : imageOrderReversed
-                ? Icons.arrow_forward
-                : Icons.arrow_back,
-          ),
-          onPressed:
-              context.reader.canShiftImages &&
-                  context.reader.imageLayout.range(context.reader.page).$1 > 0
-              ? () => context.reader.shiftImage(-1)
-              : null,
-        ),
-        IconButton(
-          key: const Key('reader-next-image'),
-          tooltip: 'Next image'.tl,
-          icon: Icon(
-            context.reader.mode == ReaderMode.galleryTopToBottom
-                ? Icons.arrow_downward
-                : imageOrderReversed
-                ? Icons.arrow_back
-                : Icons.arrow_forward,
-          ),
-          onPressed:
-              context.reader.canShiftImages &&
-                  context.reader.imageLayout.range(context.reader.page).$1 <
-                      context.reader.images!.length - 1
-              ? () => context.reader.shiftImage(1)
-              : null,
-        ),
-      ],
-      Tooltip(
-        message: "Collect the image".tl,
-        child: IconButton(
-          icon: Icon(isLiked() ? Icons.favorite : Icons.favorite_border),
-          onPressed: addImageFavorite,
-        ),
-      ),
-      if (App.isDesktop)
-        Tooltip(
-          message: "${"Full Screen".tl}(F12)",
-          child: IconButton(
-            icon: const Icon(Icons.fullscreen),
-            onPressed: () {
-              context.reader.fullscreen();
+              ];
             },
           ),
         ),
-      IconButton(
-        key: const Key('reader-rotation-toggle'),
-        tooltip: 'Reading direction'.tl,
-        icon: Icon(
-          ReaderRotationPreference.pinned == context.reader.rotation.value
-              ? Icons.screen_lock_rotation
-              : Icons.screen_rotation,
+      tool(
+        'Margins'.tl,
+        IconButton(
+          key: const Key('reader-page-margin-toggle'),
+          tooltip: 'Page margin'.tl,
+          isSelected: _showPageMargin,
+          icon: const Icon(Icons.horizontal_distribute),
+          onPressed: () => setState(() => _showPageMargin = !_showPageMargin),
         ),
-        onPressed: openRotation,
       ),
-      Tooltip(
-        message: "Auto Page Turning".tl,
-        child: IconButton(
-          icon: context.reader.autoPageTurningTimer != null
-              ? const Icon(Icons.timer)
-              : const Icon(Icons.timer_sharp),
-          onPressed: () {
-            context.reader.autoPageTurning(
-              context.reader.cid,
-              context.reader.type,
-            );
-            update();
-          },
+      if (context.reader.imagesPerPage > 1) ...[
+        tool(
+          'Prev image'.tl,
+          IconButton(
+            key: const Key('reader-previous-image'),
+            tooltip: 'Previous image'.tl,
+            icon: Icon(
+              context.reader.mode == ReaderMode.galleryTopToBottom
+                  ? Icons.arrow_upward
+                  : imageOrderReversed
+                  ? Icons.arrow_forward
+                  : Icons.arrow_back,
+            ),
+            onPressed:
+                context.reader.canShiftImages &&
+                    context.reader.imageLayout.range(context.reader.page).$1 > 0
+                ? () => context.reader.shiftImage(-1)
+                : null,
+          ),
+        ),
+        tool(
+          'Next img'.tl,
+          IconButton(
+            key: const Key('reader-next-image'),
+            tooltip: 'Next image'.tl,
+            icon: Icon(
+              context.reader.mode == ReaderMode.galleryTopToBottom
+                  ? Icons.arrow_downward
+                  : imageOrderReversed
+                  ? Icons.arrow_back
+                  : Icons.arrow_forward,
+            ),
+            onPressed:
+                context.reader.canShiftImages &&
+                    context.reader.imageLayout.range(context.reader.page).$1 <
+                        context.reader.images!.length - 1
+                ? () => context.reader.shiftImage(1)
+                : null,
+          ),
+        ),
+      ],
+      tool(
+        isLiked() ? 'Collected'.tl : 'Collect'.tl,
+        Tooltip(
+          message: "Collect the image".tl,
+          child: IconButton(
+            icon: Icon(isLiked() ? Icons.favorite : Icons.favorite_border),
+            onPressed: addImageFavorite,
+          ),
+        ),
+      ),
+      if (App.isDesktop)
+        tool(
+          'Full Screen'.tl,
+          Tooltip(
+            message: "${"Full Screen".tl}(F12)",
+            child: IconButton(
+              icon: const Icon(Icons.fullscreen),
+              onPressed: () {
+                context.reader.fullscreen();
+              },
+            ),
+          ),
+        ),
+      tool(
+        'Rotate'.tl,
+        IconButton(
+          key: const Key('reader-rotation-toggle'),
+          tooltip: 'Reading direction'.tl,
+          icon: Icon(
+            ReaderRotationPreference.pinned == context.reader.rotation.value
+                ? Icons.screen_lock_rotation
+                : Icons.screen_rotation,
+          ),
+          onPressed: openRotation,
+        ),
+      ),
+      tool(
+        context.reader.autoPageTurningTimer == null
+            ? 'Auto turn'.tl
+            : 'Stop'.tl,
+        Tooltip(
+          message: "Auto Page Turning".tl,
+          child: IconButton(
+            icon: context.reader.autoPageTurningTimer != null
+                ? const Icon(Icons.timer)
+                : const Icon(Icons.timer_sharp),
+            onPressed: () {
+              context.reader.autoPageTurning(
+                context.reader.cid,
+                context.reader.type,
+              );
+              update();
+            },
+          ),
         ),
       ),
       if (context.reader.widget.chapters != null)
-        Tooltip(
-          message: "Chapters".tl,
-          child: IconButton(
-            icon: const Icon(Icons.library_books),
-            onPressed: openChapterDrawer,
+        tool(
+          'Chapters'.tl,
+          Tooltip(
+            message: "Chapters".tl,
+            child: IconButton(
+              icon: const Icon(Icons.library_books),
+              onPressed: openChapterDrawer,
+            ),
           ),
         ),
-      Tooltip(
-        message: "Save Image".tl,
-        child: IconButton(
-          icon: const Icon(Icons.download),
-          onPressed: saveCurrentImage,
+      tool(
+        'Save'.tl,
+        Tooltip(
+          message: "Save Image".tl,
+          child: IconButton(
+            icon: const Icon(Icons.download),
+            onPressed: saveCurrentImage,
+          ),
         ),
       ),
-      Tooltip(
-        message: "Share".tl,
-        child: IconButton(icon: const Icon(Icons.share), onPressed: share),
+      tool(
+        'Share'.tl,
+        Tooltip(
+          message: "Share".tl,
+          child: IconButton(icon: const Icon(Icons.share), onPressed: share),
+        ),
       ),
     ];
 
@@ -651,33 +721,17 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
             ],
           ),
           LayoutBuilder(
-            builder: (context, constrains) {
-              final small = (constrains.maxWidth - buttons.length * 50) < 120;
-              final row = Row(
-                mainAxisSize: small ? MainAxisSize.min : MainAxisSize.max,
-                children: [
-                  if (!small)
-                    Container(
-                      height: 24,
-                      padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(child: Text(text)),
-                    ).paddingLeft(16),
-                  if (!small) const Spacer(),
-                  for (var button in buttons)
-                    if (!small) button.paddingHorizontal(4) else button,
-                  if (!small) const SizedBox(width: 4),
-                ],
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: buttons,
+                  ),
+                ),
               );
-              return small
-                  ? SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: row,
-                    )
-                  : row;
             },
           ),
         ],

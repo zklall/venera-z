@@ -102,14 +102,23 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
   String? error;
 
   Future<void> load() async {
-    final search = SourceSearch(widget.source.searchPageData!, widget.keyword);
-    final result = await search.first();
-    if (!mounted) return;
-    setState(() {
-      comics = result.dataOrNull;
-      error = result.errorMessage;
-      isLoading = false;
-    });
+    if (!isLoading) setState(() => isLoading = true);
+    try {
+      final search = SourceSearch(widget.source.searchPageData!, widget.keyword);
+      final result = await search.first();
+      if (!mounted) return;
+      setState(() {
+        comics = result.dataOrNull;
+        error = result.errorMessage;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        error = e.toString();
+        isLoading = false;
+      });
+    }
   }
 
   @override
@@ -181,26 +190,17 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
               ),
             )
           else if (error != null || comics == null || comics!.isEmpty)
-            SizedBox(
-              height: _kComicHeight,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.error_outline),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          error == null ? "No search results found".tl : AppErrorInfo.from(error!).message,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      )
-                    ],
-                  ),
-                  const Spacer(),
-                ],
-              ).paddingHorizontal(16),
+            ListTile(
+              leading: Icon(error == null ? Icons.search_off : Icons.error_outline),
+              title: Text(error == null
+                  ? 'No search results found'.tl
+                  : AppErrorInfo.from(error!).title),
+              subtitle: error == null ? null : Text(AppErrorInfo.from(error!).message),
+              trailing: error == null ? null : IconButton(
+                tooltip: 'Retry'.tl,
+                icon: const Icon(Icons.refresh),
+                onPressed: load,
+              ),
             )
           else
             SizedBox(

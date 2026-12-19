@@ -387,8 +387,10 @@ class _InitializationFailurePageState extends State<InitializationFailurePage> {
 
   @override
   Widget build(BuildContext context) {
+    // Translations may not have loaded if initialization failed.
+    final chinese = View.of(context).platformDispatcher.locale.languageCode == 'zh';
     return Scaffold(
-      appBar: AppBar(title: const Text('Initialization failed')),
+      appBar: AppBar(title: Text(chinese ? '启动失败' : 'Initialization failed')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -405,16 +407,12 @@ class _InitializationFailurePageState extends State<InitializationFailurePage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '${App.name} could not open its core data. Your existing data was left in place.',
+                  chinese ? '无法打开应用数据，原有数据已保留。' : '${App.name} could not open its core data. Your existing data was left in place.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
-                const Text('Check available storage and file access, then retry.', textAlign: TextAlign.center),
-                ExpansionTile(
-                  title: const Text('Diagnostic details'),
-                  children: [SelectableText('${widget.failure.stage}: ${widget.failure.error}')],
-                ),
+                Text(chinese ? '请检查剩余存储空间和文件访问权限，然后重试。' : 'Check available storage and file access, then retry.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _retrying
@@ -431,7 +429,7 @@ class _InitializationFailurePageState extends State<InitializationFailurePage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.refresh),
-                  label: Text(_retrying ? 'Retrying...' : 'Retry'),
+                  label: Text(chinese ? (_retrying ? '正在重试…' : '重试') : (_retrying ? 'Retrying...' : 'Retry')),
                 ),
               ],
             ),

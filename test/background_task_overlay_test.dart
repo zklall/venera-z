@@ -1,4 +1,4 @@
-import 'package:venera/utils/translations.dart';
+import 'package:venera/foundation/app_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -449,7 +449,7 @@ void main() {
   );
 
   testWidgets(
-    'failed outcomes remain selectable and copyable in small dialogs',
+    'small dialogs copy a safe error summary',
     (tester) async {
       tester.view.physicalSize = const Size(640, 320);
       tester.view.devicePixelRatio = 1;
@@ -498,17 +498,14 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);
-      final details = find.text('Diagnostic details'.tl);
-      await tester.ensureVisible(details);
-      await tester.tap(details);
-      await tester.pumpAndSettle();
-      expect(find.byType(SelectableText), findsWidgets);
+      expect(find.text('Diagnostic details'), findsNothing);
+      expect(find.textContaining(task.errors.single), findsNothing);
       await tester.ensureVisible(
         find.byKey(const Key('background-task-copy-errors')),
       );
       await tester.tap(find.byKey(const Key('background-task-copy-errors')));
       await tester.pump();
-      expect(copied, task.errors.single);
+      expect(copied, AppErrorInfo.from(task.errors.single).summary);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

@@ -68,7 +68,7 @@ class DebugPageState extends State<DebugPage> {
                     });
                   } catch (e) {
                     setState(() {
-                      result = e.toString();
+                      result = AppErrorInfo.from(e).summary;
                     });
                   }
                 },

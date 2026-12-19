@@ -12,7 +12,7 @@ class _AppSettingsState extends State<AppSettings> {
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("App".tl)),
+        SliverAppbar(title: Text("App and data".tl)),
         const IncognitoSetting().toSliver(),
         _SettingPartTitle(title: "Background tasks".tl, icon: Icons.task_alt),
         _SwitchSetting(
@@ -24,7 +24,12 @@ class _AppSettingsState extends State<AppSettings> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => showBackgroundTasks(context),
         ).toSliver(),
-        _SettingPartTitle(title: "Data".tl, icon: Icons.storage),
+        _SettingPartTitle(title: 'Local library'.tl, icon: Icons.folder_outlined),
+        _CallbackSetting(
+          title: "Reading statistics".tl,
+          callback: () => context.to(() => const ReadingStatisticsPage()),
+          actionTitle: "Open".tl,
+        ).toSliver(),
         ListTile(
           title: Text("Storage Path for local comics".tl),
           subtitle: Text(LocalManager().path, softWrap: false),
@@ -106,6 +111,7 @@ class _AppSettingsState extends State<AppSettings> {
           },
           actionTitle: "Refresh".tl,
         ).toSliver(),
+        _SettingPartTitle(title: 'Cache'.tl, icon: Icons.cleaning_services_outlined),
         ValueListenableBuilder<int>(
           valueListenable: CacheManager().sizeListenable,
           builder: (context, size, _) => ListTile(
@@ -161,6 +167,7 @@ class _AppSettingsState extends State<AppSettings> {
           },
           actionTitle: 'Set'.tl,
         ).toSliver(),
+        _SettingPartTitle(title: 'Backup and restore'.tl, icon: Icons.backup_outlined),
         _CallbackSetting(
           title: "Export App Data".tl,
           subtitle:
@@ -249,6 +256,7 @@ class _AppSettingsState extends State<AppSettings> {
           },
           actionTitle: 'Import'.tl,
         ).toSliver(),
+        _SettingPartTitle(title: 'WebDAV sync'.tl, icon: Icons.cloud_sync_outlined),
         _CallbackSetting(
           title: "Data Sync".tl,
           subtitle:
@@ -260,11 +268,6 @@ class _AppSettingsState extends State<AppSettings> {
           actionTitle: 'Set'.tl,
         ).toSliver(),
         _CallbackSetting(
-          title: "Reading statistics".tl,
-          callback: () => context.to(() => const ReadingStatisticsPage()),
-          actionTitle: "Open".tl,
-        ).toSliver(),
-        _CallbackSetting(
           title: "WebDAV config QR code".tl,
           callback: showWebdavConfigQrCode,
           actionTitle: 'Show'.tl,
@@ -274,7 +277,7 @@ class _AppSettingsState extends State<AppSettings> {
           callback: scanWebdavConfigQrCode,
           actionTitle: 'Scan'.tl,
         ).toSliver(),
-        _SettingPartTitle(title: "User".tl, icon: Icons.person_outline),
+        _SettingPartTitle(title: 'Language and privacy'.tl, icon: Icons.tune),
         SelectSetting(
           title: "Language".tl,
           settingKey: "language",
@@ -684,73 +687,19 @@ class _LogsPageState extends State<LogsPage> {
         itemCount: logToShow.length,
         itemBuilder: (context, index) {
           index = logToShow.length - index - 1;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SelectionArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(16),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
-                          child: Text(logToShow[index].title),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: [
-                            Theme.of(context).colorScheme.error,
-                            Theme.of(context).colorScheme.errorContainer,
-                            Theme.of(context).colorScheme.primaryContainer,
-                          ][logToShow[index].level.index],
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(16),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
-                          child: Text(
-                            logToShow[index].level.name,
-                            style: TextStyle(
-                              color: logToShow[index].level.index == 0
-                                  ? Colors.white
-                                  : Colors.black,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(logToShow[index].content),
-                  Text(
-                    logToShow[index].time.toString().replaceAll(
-                      RegExp(r"\.\w+"),
-                      "",
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Clipboard.setData(
-                        ClipboardData(text: logToShow[index].content),
-                      );
-                    },
-                    child: Text("Copy".tl),
-                  ),
-                  const Divider(),
-                ],
-              ),
-            ),
+          final entry = logToShow[index];
+          final info = AppErrorInfo.from(entry.content);
+          final isInfo = entry.level == LogLevel.info;
+          return ListTile(
+            leading: Icon(switch (entry.level) {
+              LogLevel.error => Icons.error_outline,
+              LogLevel.warning => Icons.warning_amber_outlined,
+              LogLevel.info => Icons.info_outline,
+            }),
+            title: Text(isInfo ? 'App activity'.tl : info.title),
+            subtitle: Text(entry.time.toString().split('.').first),
+            trailing: isInfo ? null : const Icon(Icons.chevron_right),
+            onTap: isInfo ? null : () => showAppErrorDetails(context, entry.content),
           );
         },
       ),

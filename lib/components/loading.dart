@@ -67,7 +67,6 @@ class NetworkError extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              DiagnosticDetails(error: message),
             ],
           ),
         ),
@@ -243,6 +242,15 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
 
   Future<Res<List<S>>> loadData(int page);
 
+  Future<Res<List<S>>> _loadPage(int page) async {
+    try {
+      return await loadData(page);
+    } catch (error, stack) {
+      Log.error('Load page', error, stack);
+      return Res.error(error.toString());
+    }
+  }
+
   Widget? buildFrame(BuildContext context, Widget child) => null;
 
   Widget buildContent(BuildContext context, List<S> data);
@@ -257,7 +265,7 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
     if (_maxPage != null && _page > _maxPage!) return;
     if (_isLoading) return;
     _isLoading = true;
-    loadData(_page).then((value) {
+    _loadPage(_page).then((value) {
       _isLoading = false;
       if (mounted) {
         if (value.success) {
@@ -269,11 +277,7 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
             data!.addAll(value.data);
           });
         } else {
-          var message = value.errorMessage ?? "Network Error";
-          if (message.length > 20) {
-            message = "${message.substring(0, 20)}...";
-          }
-          context.showMessage(message: message);
+          context.showError(error: value.errorMessage ?? "Network Error");
         }
       }
     });
@@ -292,7 +296,7 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
 
   void firstLoad() {
     Future.microtask(() {
-      loadData(_page).then((value) {
+      _loadPage(_page).then((value) {
         if (!mounted) return;
         if (value.success) {
           _page++;

@@ -18,28 +18,32 @@ class AppErrorInfo {
       ? messageKey.tl
       : messageKey.tlParams({'seconds': retrySeconds!});
 
+  String get summary => '$title\n$message';
+
+  // Only for channels that also carry normal notifications. Errors always
+  // go through from(), including those without any technical markers.
+  static final _technical = RegExp(
+    r'Exception|Bad state:|\w+Error\b|Null check operator|Error:|StackTrace|Invalid status code|Cloudflare|key\(.+\) already exists|#\d+\s+|\bat .+\([^\n]+:\d+|errno\s*=|XMLHttpRequest|'
+    r'https?://|<!doctype|</?\w+[^>]*>|^\s*[\[{]|[{}].*[:=]|(?:authorization|cookie|token|password|headers?|response|request|body)\s*[:=]|bearer\s+\S+|/(?:data|storage|home|Users|var|tmp)/|SQLITE_|java\.lang\.',
+    caseSensitive: false,
+  );
+
   static bool isTechnical(String text) =>
+      text.length > 300 ||
       statusCode(text) != null ||
-      RegExp(
-        r'HTTP\s+\d{3}|Exception|Bad state:|RangeError|NoSuchMethodError|Null check operator|Error:|TypeError|FormatError|StackTrace|Invalid status code|status code of|Cloudflare|key\(.+\) already exists|#\d+\s+|\bat .+\([^\n]+:\d+|\{.+\}|errno\s*=|XMLHttpRequest',
-        caseSensitive: false,
-      ).hasMatch(text) ||
-      text.length > 300;
+      _technical.hasMatch(text);
+
+  static final _status = RegExp(
+    r'(?:^\s*|(?:search\s+failed|(?:invalid\s+)?status(?:\s*code)?|http(?:/\d(?:\.\d)?|\s+error)?|状态码|狀態碼|响应码|返回码)\s*(?:of\s+)?["\x27]?\s*[:=：]?\s*|["\x27]code["\x27]\s*:\s*)'
+    r'["\x27]?(210|[45]\d{2})(?!\d)',
+    caseSensitive: false,
+  );
 
   static int? statusCode(Object error) {
-    final raw = error.toString();
-    if (RegExp(r'^\s*(?:HTTP\s*)?(?:210|[45]\d{2})\s*$').hasMatch(raw)) {
-      return int.parse(raw.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (error is DioException && error.response?.statusCode != null) {
+      return error.response!.statusCode;
     }
-    int? status = error is DioException ? error.response?.statusCode : null;
-    return status ??
-        int.tryParse(
-          RegExp(
-                r'(?:search\s+failed\s*:\s*|invalid\s+status\s+code\s*:?\s*|status\s+code\s+(?:of\s+)?|statuscode\s*[:=]\s*|http(?:\s+error)?\s+)(\d{3})\b',
-                caseSensitive: false,
-              ).firstMatch(raw)?.group(1) ??
-              '',
-        );
+    return int.tryParse(_status.firstMatch(error.toString())?.group(1) ?? '');
   }
 
   factory AppErrorInfo.from(Object error) {
@@ -80,7 +84,19 @@ class AppErrorInfo {
         'Update Venera Z or the source extension, then try again.',
       );
     }
+    if (text.contains('invalid catalog url') ||
+        text.contains('invalid or duplicate catalog url')) {
+      return const AppErrorInfo(
+        'Cannot add this source library',
+        'Check the library link and whether it has already been added.',
+      );
+    }
     if (text.contains('invalid extension apk') ||
+        text.contains('invalid source file') ||
+        text.contains('invalid content') ||
+        text.contains('key is required') ||
+        text.contains('version is required') ||
+        text.contains('name is required') ||
         text.contains('not a mihon extension') ||
         text.contains('extension package does not match')) {
       return const AppErrorInfo(
@@ -139,7 +155,16 @@ class AppErrorInfo {
         'Download the update again. If verification still fails, download the APK from the app release page.',
       );
     }
+    if (status == 400 || status == 422) {
+      return const AppErrorInfo(
+        'The website could not process this request',
+        'Check your input and try again. If this persists, update the source.',
+      );
+    }
     if (status == 401 ||
+        text.contains('not logged in') ||
+        text.contains('login required') ||
+        text.contains('请先登录') ||
         text.contains('login expired') ||
         text == 'not login') {
       return const AppErrorInfo(
@@ -160,12 +185,15 @@ class AppErrorInfo {
       );
     }
     if (status == 210) {
-      final wait = RegExp(r'CopyManga HTTP 210 retry-after=(\d+)').firstMatch(raw);
-      if (wait != null) {
+      final wait = RegExp(
+        r'CopyManga HTTP 210 retry-after=(\d+)',
+      ).firstMatch(raw);
+      final seconds = int.tryParse(wait?.group(1) ?? '');
+      if (seconds != null && seconds > 0 && seconds <= 86400) {
         return AppErrorInfo(
           'Too many requests',
           'Copy Manga is limiting detail requests. Try again in @seconds seconds.',
-          retrySeconds: int.tryParse(wait.group(1)!),
+          retrySeconds: seconds,
         );
       }
       return const AppErrorInfo(
@@ -191,7 +219,9 @@ class AppErrorInfo {
         'Try again later. If the problem continues, check whether the website is available in your browser.',
       );
     }
-    if (text.contains('certificate') || text.contains('handshakeexception')) {
+    if (text.contains('certificate') ||
+        text.contains('handshakeexception') ||
+        text.contains('tls handshake')) {
       return const AppErrorInfo(
         'Secure connection failed',
         'Check the device date and network or proxy settings, then try again.',
@@ -199,7 +229,17 @@ class AppErrorInfo {
     }
     if (text.contains('timeout') ||
         text.contains('timed out') ||
-        text.contains('socketexception') ||
+        status == 408 ||
+        text.contains('超时')) {
+      return const AppErrorInfo(
+        'Connection timed out',
+        'Check your connection and try again in a moment.',
+        canAutoRetry: true,
+      );
+    }
+    if (text.contains('socketexception') ||
+        text.contains('network is unreachable') ||
+        text.contains('network unavailable') ||
         text.contains('unknownhostexception') ||
         text.contains('connectexception') ||
         text.contains('unable to resolve host') ||
@@ -221,7 +261,26 @@ class AppErrorInfo {
         'The file may have moved or become unavailable. Check its location and storage permissions, then select it again.',
       );
     }
+    if (text.contains('invalid image data') ||
+        text.contains('imagecodec') ||
+        text.contains('failed to decode image')) {
+      return const AppErrorInfo(
+        'This image could not be displayed',
+        'Reload the page. If it still fails, clear the image cache and try again.',
+      );
+    }
+    if (text.contains('source not found') ||
+        text.contains('source is disabled')) {
+      return const AppErrorInfo(
+        'Comic source unavailable',
+        'Check that the source is installed and enabled in Comic sources.',
+      );
+    }
     if (text.contains('typeerror') ||
+        text.contains('unexpected token') ||
+        text.contains('empty response') ||
+        text.contains('<!doctype html') ||
+        text.contains('<html') ||
         text.contains('referenceerror') ||
         text.contains('syntaxerror') ||
         text.contains('cannot read property') ||
@@ -241,6 +300,8 @@ class AppErrorInfo {
       );
     }
     if (text.contains('downloaded images are incomplete') ||
+        text.contains('downloaded chapters are incomplete') ||
+        text.contains('no chapters to download') ||
         text.contains('image list is') ||
         text.contains('no image list')) {
       return const AppErrorInfo(
@@ -254,18 +315,9 @@ class AppErrorInfo {
         'You can start it again when ready.',
       );
     }
-    if (status != null ||
-        isTechnical(raw) ||
-        raw.contains(RegExp(r'https?://')) ||
-        text == 'error' ||
-        text == 'unknown error' ||
-        text.isEmpty) {
-      return const AppErrorInfo(
-        'Operation could not be completed',
-        'Try again. If the problem continues, open Diagnostic details or export the log to help identify the cause.',
-      );
-    }
-    // Keep already meaningful application/source messages, including translations.
-    return AppErrorInfo('Operation could not be completed', raw);
+    return const AppErrorInfo(
+      'Operation could not be completed',
+      'Try again. If this keeps happening, reopen the app and check for updates.',
+    );
   }
 }

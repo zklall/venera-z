@@ -873,6 +873,8 @@ class _BodyState extends State<_Body> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('Add sources'.tl, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -887,14 +889,17 @@ class _BodyState extends State<_Body> {
                 icon: const Icon(Icons.file_open_outlined),
                 label: Text('Import file'.tl),
               ),
-              OutlinedButton.icon(
-                onPressed: () => context.to(() => const SourceLibrariesPage()),
-                icon: const Icon(Icons.library_books_outlined),
-                label: Text('Source libraries'.tl),
-              ),
             ],
           ),
-          const SizedBox(height: 20),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.library_books_outlined),
+            title: Text('Source libraries'.tl),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.to(() => const SourceLibrariesPage()),
+          ),
+          const Divider(),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 12,
             runSpacing: 8,
@@ -1954,25 +1959,35 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
           ),
         ),
         if (expanded) ...[
-          SliverToBoxAdapter(
-            child: Column(children: buildSourceSettings().toList()),
-          ),
-          if (source.searchPageData != null)
-            SliverToBoxAdapter(
-              child: _SourceCheckTile(
-                source: source,
-                manager: SourceCheckManager.search,
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: _SourceCheckTile(
-              source: source,
-              manager: SourceCheckManager.instance,
-            ),
-          ),
-          SliverToBoxAdapter(child: Column(children: _buildAccount().toList())),
+          _section('Source settings'.tl, Icons.tune, buildSourceSettings()),
+          _section('Availability checks'.tl, Icons.fact_check_outlined, [
+            if (source.searchPageData != null)
+              _SourceCheckTile(source: source, manager: SourceCheckManager.search),
+            _SourceCheckTile(source: source, manager: SourceCheckManager.instance),
+          ]),
+          _section('Account'.tl, Icons.person_outline, _buildAccount()),
         ],
       ],
+    );
+  }
+
+  Widget _section(String title, IconData icon, Iterable<Widget> children) {
+    final items = children.toList();
+    if (items.isEmpty) return const SliverToBoxAdapter();
+    return SliverToBoxAdapter(
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(children: [
+            Icon(icon, size: 18, color: context.colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Semantics(header: true, child: Text(title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(color: context.colorScheme.primary),
+            ))),
+          ]),
+        ),
+        ...items,
+      ]),
     );
   }
 

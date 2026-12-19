@@ -376,7 +376,9 @@ class _ExtensionCatalogPageState extends State<ExtensionCatalogPage> {
           for (final entry in (installed['failures'] as Map? ?? {}).entries)
             ListTile(
               leading: const Icon(Icons.error_outline),
-              title: Text(entry.key.toString()),
+              title: Text('Extension failed to load'.tl),
+              subtitle: Text(AppErrorInfo.from(entry.value.toString()).title),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => showAppErrorDetails(context, entry.value.toString()),
             ),
           Expanded(

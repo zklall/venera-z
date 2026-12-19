@@ -113,10 +113,14 @@ Future<void> showBackgroundTask(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text('${task.completed}/${task.total}'),
                     ),
-                  if (task.message.isNotEmpty)
+                  if (task.message.isNotEmpty && task.errors.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: SelectableText(AppErrorInfo.isTechnical(task.message) ? AppErrorInfo.from(task.message).message : task.message.tl),
+                      child: SelectableText(
+                        AppErrorInfo.isTechnical(task.message)
+                            ? AppErrorInfo.from(task.message).message
+                            : task.message.tl,
+                      ),
                     ),
                   if (task.errors.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -126,24 +130,23 @@ Future<void> showBackgroundTask(
                     TextButton.icon(
                       key: const Key('background-task-copy-errors'),
                       onPressed: () => Clipboard.setData(
-                        ClipboardData(text: task.errors.join('\n\n')),
+                        ClipboardData(
+                          text: task.errors
+                              .map((e) => AppErrorInfo.from(e).summary)
+                              .toSet()
+                              .join('\n\n'),
+                        ),
                       ),
                       icon: const Icon(Icons.copy),
-                      label: Text('Copy diagnostic details'.tl),
+                      label: Text('Copy error summary'.tl),
                     ),
-                    for (var i = 0; i < task.errors.length; i++)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: ErrorNotice(error: task.errors[i])),
-                          IconButton(
-                            tooltip: 'Copy'.tl,
-                            icon: const Icon(Icons.copy, size: 18),
-                            onPressed: () => Clipboard.setData(
-                              ClipboardData(text: task.errors[i]),
-                            ),
-                          ),
-                        ],
+                    for (final summary
+                        in task.errors
+                            .map((e) => AppErrorInfo.from(e).summary)
+                            .toSet())
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(summary),
                       ),
                   ],
                 ],
@@ -254,9 +257,12 @@ Future<void> _showBackgroundTasks(
                               ),
                               if (task.isRunning)
                                 LinearProgressIndicator(value: task.progress),
-                              if (task.message.isNotEmpty)
+                              if (task.message.isNotEmpty &&
+                                  task.errors.isEmpty)
                                 Text(
-                                  AppErrorInfo.isTechnical(task.message) ? AppErrorInfo.from(task.message).message : task.message.tl,
+                                  AppErrorInfo.isTechnical(task.message)
+                                      ? AppErrorInfo.from(task.message).message
+                                      : task.message.tl,
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                 ),

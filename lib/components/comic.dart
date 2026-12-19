@@ -1207,21 +1207,14 @@ class ComicListState extends State<ComicList> {
           });
         }
       } else {
-        try {
-          while (_data[page] == null) {
-            await _fetchNext();
-          }
-          if (mounted) {
-            setState(() {});
-          }
-        } catch (e) {
-          if (mounted) {
-            setState(() {
-              _error = e.toString();
-            });
-          }
+        while (mounted && _data[page] == null) {
+          await _fetchNext();
         }
+        if (mounted) setState(() {});
       }
+    } catch (error, stack) {
+      Log.error('Load comics', error, stack);
+      if (mounted) setState(() => _error = error.toString());
     } finally {
       _loading[page] = false;
       storeState();

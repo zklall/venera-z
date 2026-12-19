@@ -1,3 +1,4 @@
+import 'package:venera/foundation/app_error.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -223,7 +224,7 @@ class AppUpdateService {
         needsAttention: false,
         message: token.isCancelled
             ? 'Cancelled'.tl
-            : '${'Update failed'.tl}\n$error',
+            : AppErrorInfo.from(error).summary,
       );
     } finally {
       _downloading = false;
@@ -295,7 +296,7 @@ class AppUpdateService {
               (_) {},
               onError: (Object error, StackTrace _) {
                 task.errors.add(error.toString());
-                task.setPresentation(message: '${'Update failed'.tl}\n$error');
+                task.setPresentation(message: AppErrorInfo.from(error).summary);
               },
             ),
           );
@@ -303,7 +304,7 @@ class AppUpdateService {
         task.setPresentation(
           pinned: true,
           needsAttention: false,
-          message: '${'Update failed'.tl}\n$error',
+          message: AppErrorInfo.from(error).summary,
         );
         return false;
       }
@@ -324,7 +325,7 @@ class AppUpdateService {
       task.setPresentation(
         pinned: true,
         needsAttention: true,
-        message: '${'Update failed'.tl}\n$error',
+        message: AppErrorInfo.from(error).summary,
       );
       return false;
     }

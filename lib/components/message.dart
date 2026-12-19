@@ -11,6 +11,16 @@ void showToast({
     showAppError(context: context, error: message);
     return;
   }
+  _showToast(message: message, context: context, icon: icon, trailing: trailing, seconds: seconds);
+}
+
+void _showToast({
+  required String message,
+  required BuildContext context,
+  Widget? icon,
+  Widget? trailing,
+  int? seconds,
+}) {
   var newEntry = OverlayEntry(
     builder: (context) =>
         _ToastOverlay(message: message, icon: icon, trailing: trailing),
@@ -469,22 +479,24 @@ Future<void> showInputDialog({
                 onPressed: () async {
                   if (inputValidator != null &&
                       !inputValidator.hasMatch(controller.text)) {
-                    setState(() => error = "Invalid input");
+                    setState(() => error = "Invalid input".tl);
                     return;
                   }
-                  var futureOr = onConfirm(controller.text);
                   Object? result;
-                  if (futureOr is Future) {
-                    setState(() => isLoading = true);
-                    result = await futureOr;
-                    setState(() => isLoading = false);
-                  } else {
-                    result = futureOr;
+                  setState(() => isLoading = true);
+                  try {
+                    result = await onConfirm(controller.text);
+                  } catch (e, stack) {
+                    Log.error('Input dialog', e, stack);
+                    result = AppErrorInfo.from(e).title;
                   }
+                  if (!context.mounted) return;
+                  setState(() => isLoading = false);
                   if (result == null) {
                     context.pop();
                   } else {
-                    setState(() => error = result.toString());
+                    final reason = result.toString();
+                    setState(() => error = AppErrorInfo.isTechnical(reason) ? AppErrorInfo.from(reason).title : reason);
                   }
                 },
                 child: Text(confirmText.tl),

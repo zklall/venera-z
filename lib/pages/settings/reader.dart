@@ -176,33 +176,138 @@ class _ReaderSettingsState extends State<ReaderSettings> {
               Divider().toSliver(),
             ],
           ),
-        SliverMainAxisGroup(
-          slivers: [
-            SelectSetting(
-              title: 'Reading direction'.tl,
-              settingKey: ReaderRotationPreference.settingKey,
-              optionTranslation: {
-                'none': 'Not pinned'.tl,
-                for (final direction in ReaderRotation.values)
-                  direction.name: direction.label.tl,
-              },
-              onChanged: () {
-                widget.onChanged?.call(ReaderRotationPreference.settingKey);
-              },
-            ).toSliver(),
-            Divider().toSliver(),
-          ],
+        _SettingPartTitle(
+          title: 'Page layout'.tl,
+          icon: Icons.auto_stories_outlined,
         ),
-        _SwitchSetting(
-          title: "Tap to turn Pages".tl,
-          settingKey: "enableTapToTurnPages",
+        SelectSetting(
+          title: 'Reading direction'.tl,
+          settingKey: ReaderRotationPreference.settingKey,
+          optionTranslation: {
+            'none': 'Not pinned'.tl,
+            for (final direction in ReaderRotation.values)
+              direction.name: direction.label.tl,
+          },
           onChanged: () {
-            widget.onChanged?.call("enableTapToTurnPages");
+            widget.onChanged?.call(ReaderRotationPreference.settingKey);
+          },
+        ).toSliver(),
+        SelectSetting(
+          title: "Reading mode".tl,
+          settingKey: "readerMode",
+          optionTranslation: {
+            "galleryLeftToRight": "Gallery (Left to Right)".tl,
+            "galleryRightToLeft": "Gallery (Right to Left)".tl,
+            "galleryTopToBottom": "Gallery (Top to Bottom)".tl,
+            "continuousLeftToRight": "Continuous (Left to Right)".tl,
+            "continuousRightToLeft": "Continuous (Right to Left)".tl,
+            "continuousTopToBottom": "Continuous (Top to Bottom)".tl,
+          },
+          onChanged: () {
+            setState(() {});
+            var readerMode = appdata.settings['readerMode'];
+            if (readerMode?.toLowerCase().startsWith('continuous') ?? false) {
+              appdata.settings['readerScreenPicNumberForLandscape'] = 1;
+              widget.onChanged?.call('readerScreenPicNumberForLandscape');
+              appdata.settings['readerScreenPicNumberForPortrait'] = 1;
+              widget.onChanged?.call('readerScreenPicNumberForPortrait');
+            }
+            widget.onChanged?.call("readerMode");
           },
           comicId: isEnabledSpecificSettings ? widget.comicId : null,
           comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
           useDeviceSettings: useDeviceSpecificSettings,
         ).toSliver(),
+        SliverAnimatedVisibility(
+          visible: horizontalGallery,
+          child: _SwitchSetting(
+            title: "Two-page spread".tl,
+            settingKey: 'readerTwoPageSpread',
+            onChanged: () {
+              setState(() {});
+              widget.onChanged?.call('readerTwoPageSpread');
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ),
+        ),
+        SliverAnimatedVisibility(
+          visible: twoPageSpread,
+          child: _SwitchSetting(
+            title: 'Right-to-left order within spreads'.tl,
+            settingKey: 'readerSpreadRightToLeft',
+            onChanged: () => widget.onChanged?.call('readerSpreadRightToLeft'),
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ),
+        ),
+        SliverAnimatedVisibility(
+          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
+          child: _SliderSetting(
+            title:
+                "The number of pic in screen for landscape (Only Gallery Mode)"
+                    .tl,
+            settingsIndex: "readerScreenPicNumberForLandscape",
+            interval: 1,
+            min: 1,
+            max: 5,
+            onChanged: () {
+              setState(() {});
+              widget.onChanged?.call("readerScreenPicNumberForLandscape");
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ),
+        ),
+        SliverAnimatedVisibility(
+          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
+          child: _SliderSetting(
+            title:
+                "The number of pic in screen for portrait (Only Gallery Mode)"
+                    .tl,
+            settingsIndex: "readerScreenPicNumberForPortrait",
+            interval: 1,
+            min: 1,
+            max: 5,
+            onChanged: () {
+              widget.onChanged?.call("readerScreenPicNumberForPortrait");
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ),
+        ),
+        SliverAnimatedVisibility(
+          visible:
+              effectiveMode.startsWith('gallery') &&
+              (twoPageSpread ||
+                  readerSetting('readerScreenPicNumberForLandscape') > 1 ||
+                  readerSetting('readerScreenPicNumberForPortrait') > 1),
+          child: _SwitchSetting(
+            title: "Show single image on first page".tl,
+            settingKey: singleCoverSettingKey,
+            onChanged: () {
+              widget.onChanged?.call(singleCoverSettingKey);
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ),
+        ),
+        _SwitchSetting(
+          title: 'Limit width in vertical scroll'.tl,
+          settingKey: 'limitImageWidth',
+          onChanged: () {
+            widget.onChanged?.call('limitImageWidth');
+          },
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ).toSliver(),
+        _SettingPartTitle(title: 'Reading appearance'.tl, icon: Icons.contrast),
         SelectSetting(
           title: 'Reader background'.tl,
           settingKey: 'readerBackground',
@@ -275,6 +380,17 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             useDeviceSettings: useDeviceSpecificSettings,
           ),
         ),
+        _SettingPartTitle(title: 'Page turning'.tl, icon: Icons.swipe_outlined),
+        _SwitchSetting(
+          title: "Tap to turn Pages".tl,
+          settingKey: "enableTapToTurnPages",
+          onChanged: () {
+            widget.onChanged?.call("enableTapToTurnPages");
+          },
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ).toSliver(),
         _SwitchSetting(
           title: "Reverse tap to turn Pages".tl,
           settingKey: "reverseTapToTurnPages",
@@ -316,57 +432,6 @@ class _ReaderSettingsState extends State<ReaderSettings> {
               appdata.saveData();
             },
           ).toSliver(),
-        SelectSetting(
-          title: "Reading mode".tl,
-          settingKey: "readerMode",
-          optionTranslation: {
-            "galleryLeftToRight": "Gallery (Left to Right)".tl,
-            "galleryRightToLeft": "Gallery (Right to Left)".tl,
-            "galleryTopToBottom": "Gallery (Top to Bottom)".tl,
-            "continuousLeftToRight": "Continuous (Left to Right)".tl,
-            "continuousRightToLeft": "Continuous (Right to Left)".tl,
-            "continuousTopToBottom": "Continuous (Top to Bottom)".tl,
-          },
-          onChanged: () {
-            setState(() {});
-            var readerMode = appdata.settings['readerMode'];
-            if (readerMode?.toLowerCase().startsWith('continuous') ?? false) {
-              appdata.settings['readerScreenPicNumberForLandscape'] = 1;
-              widget.onChanged?.call('readerScreenPicNumberForLandscape');
-              appdata.settings['readerScreenPicNumberForPortrait'] = 1;
-              widget.onChanged?.call('readerScreenPicNumberForPortrait');
-            }
-            widget.onChanged?.call("readerMode");
-          },
-          comicId: isEnabledSpecificSettings ? widget.comicId : null,
-          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: horizontalGallery,
-          child: _SwitchSetting(
-            title: "Two-page spread".tl,
-            settingKey: 'readerTwoPageSpread',
-            onChanged: () {
-              setState(() {});
-              widget.onChanged?.call('readerTwoPageSpread');
-            },
-            comicId: isEnabledSpecificSettings ? widget.comicId : null,
-            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        SliverAnimatedVisibility(
-          visible: twoPageSpread,
-          child: _SwitchSetting(
-            title: 'Right-to-left order within spreads'.tl,
-            settingKey: 'readerSpreadRightToLeft',
-            onChanged: () => widget.onChanged?.call('readerSpreadRightToLeft'),
-            comicId: isEnabledSpecificSettings ? widget.comicId : null,
-            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
         _SliderSetting(
           title: "Auto page turning interval".tl,
           settingsIndex: "autoPageTurningInterval",
@@ -381,60 +446,17 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
           useDeviceSettings: useDeviceSpecificSettings,
         ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
-          child: _SliderSetting(
-            title:
-                "The number of pic in screen for landscape (Only Gallery Mode)"
-                    .tl,
-            settingsIndex: "readerScreenPicNumberForLandscape",
-            interval: 1,
-            min: 1,
-            max: 5,
+        if (App.isAndroid)
+          _SwitchSetting(
+            title: 'Turn page by volume keys'.tl,
+            settingKey: 'enableTurnPageByVolumeKey',
             onChanged: () {
-              setState(() {});
-              widget.onChanged?.call("readerScreenPicNumberForLandscape");
+              widget.onChanged?.call('enableTurnPageByVolumeKey');
             },
             comicId: isEnabledSpecificSettings ? widget.comicId : null,
             comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
             useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        SliverAnimatedVisibility(
-          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
-          child: _SliderSetting(
-            title:
-                "The number of pic in screen for portrait (Only Gallery Mode)"
-                    .tl,
-            settingsIndex: "readerScreenPicNumberForPortrait",
-            interval: 1,
-            min: 1,
-            max: 5,
-            onChanged: () {
-              widget.onChanged?.call("readerScreenPicNumberForPortrait");
-            },
-            comicId: isEnabledSpecificSettings ? widget.comicId : null,
-            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        SliverAnimatedVisibility(
-          visible:
-              effectiveMode.startsWith('gallery') &&
-              (twoPageSpread ||
-                  readerSetting('readerScreenPicNumberForLandscape') > 1 ||
-                  readerSetting('readerScreenPicNumberForPortrait') > 1),
-          child: _SwitchSetting(
-            title: "Show single image on first page".tl,
-            settingKey: singleCoverSettingKey,
-            onChanged: () {
-              widget.onChanged?.call(singleCoverSettingKey);
-            },
-            comicId: isEnabledSpecificSettings ? widget.comicId : null,
-            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
+          ).toSliver(),
         SliverAnimatedVisibility(
           visible: appdata.settings['readerMode']!.startsWith('continuous'),
           child: _SliderSetting(
@@ -451,6 +473,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             useDeviceSettings: useDeviceSpecificSettings,
           ),
         ),
+        _SettingPartTitle(title: 'Gestures and zoom'.tl, icon: Icons.zoom_in),
         _SwitchSetting(
           title: 'Double tap to zoom'.tl,
           settingKey: 'enableDoubleTapToZoom',
@@ -487,27 +510,35 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             useDeviceSettings: useDeviceSpecificSettings,
           ),
         ),
-        _SwitchSetting(
-          title: 'Limit width in vertical scroll'.tl,
-          settingKey: 'limitImageWidth',
+        SelectSetting(
+          title: "Quick collect image".tl,
+          settingKey: "quickCollectImage",
+          optionTranslation: {
+            "No": "Not enable".tl,
+            "DoubleTap": "Double Tap".tl,
+            "Swipe": "Swipe".tl,
+          },
           onChanged: () {
-            widget.onChanged?.call('limitImageWidth');
+            widget.onChanged?.call("quickCollectImage");
+          },
+          help:
+              "On the image browsing page, you can quickly collect images by sliding horizontally or vertically according to your reading mode"
+                  .tl,
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ).toSliver(),
+        _SettingPartTitle(title: 'On-screen info'.tl, icon: Icons.info_outline),
+        _SwitchSetting(
+          title: "Show Page Number".tl,
+          settingKey: "showPageNumberInReader",
+          onChanged: () {
+            widget.onChanged?.call("showPageNumberInReader");
           },
           comicId: isEnabledSpecificSettings ? widget.comicId : null,
           comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
           useDeviceSettings: useDeviceSpecificSettings,
         ).toSliver(),
-        if (App.isAndroid)
-          _SwitchSetting(
-            title: 'Turn page by volume keys'.tl,
-            settingKey: 'enableTurnPageByVolumeKey',
-            onChanged: () {
-              widget.onChanged?.call('enableTurnPageByVolumeKey');
-            },
-            comicId: isEnabledSpecificSettings ? widget.comicId : null,
-            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ).toSliver(),
         _SwitchSetting(
           title: "Display time & battery info in reader".tl,
           settingKey: "enableClockAndBatteryInfoInReader",
@@ -528,24 +559,10 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
           useDeviceSettings: useDeviceSpecificSettings,
         ).toSliver(),
-        SelectSetting(
-          title: "Quick collect image".tl,
-          settingKey: "quickCollectImage",
-          optionTranslation: {
-            "No": "Not enable".tl,
-            "DoubleTap": "Double Tap".tl,
-            "Swipe": "Swipe".tl,
-          },
-          onChanged: () {
-            widget.onChanged?.call("quickCollectImage");
-          },
-          help:
-              "On the image browsing page, you can quickly collect images by sliding horizontally or vertically according to your reading mode"
-                  .tl,
-          comicId: isEnabledSpecificSettings ? widget.comicId : null,
-          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
+        _SettingPartTitle(
+          title: 'Images and preloading'.tl,
+          icon: Icons.image_outlined,
+        ),
         _CallbackSetting(
           title: "Custom Image Processing".tl,
           callback: () => context.to(() => _CustomImageProcessing()),
@@ -561,16 +578,10 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
           useDeviceSettings: useDeviceSpecificSettings,
         ).toSliver(),
-        _SwitchSetting(
-          title: "Show Page Number".tl,
-          settingKey: "showPageNumberInReader",
-          onChanged: () {
-            widget.onChanged?.call("showPageNumberInReader");
-          },
-          comicId: isEnabledSpecificSettings ? widget.comicId : null,
-          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
+        _SettingPartTitle(
+          title: 'Chapters and comments'.tl,
+          icon: Icons.forum_outlined,
+        ),
         _SwitchSetting(
           title: "Remove from Read Later when complete".tl,
           settingKey: "removeReadLaterOnComplete",

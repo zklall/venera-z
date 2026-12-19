@@ -11,12 +11,20 @@ import 'components.dart';
 mixin class JsUiApi {
   final Map<int, LoadingDialogController> _loadingDialogControllers = {};
 
+  bool _looksLikeError(String value) =>
+      AppErrorInfo.isTechnical(value) ||
+      RegExp(r'\b(?:error|failed|failure)\b|失败|失敗|出错|错误|錯誤|异常|異常', caseSensitive: false).hasMatch(value);
+
   dynamic handleUIMessage(Map<String, dynamic> message) {
     switch (message['function']) {
       case 'showMessage':
         var m = message['message'];
         if (m.toString().isNotEmpty) {
-          App.rootContext.showMessage(message: m.toString());
+          if (_looksLikeError(m.toString())) {
+            App.rootContext.showError(error: m.toString());
+          } else {
+            App.rootContext.showMessage(message: m.toString());
+          }
         }
       case 'showDialog':
         return _showDialog(message);
@@ -62,6 +70,11 @@ mixin class JsUiApi {
     BuildContext? dialogContext;
     var title = message['title'];
     var content = message['content'];
+    if (_looksLikeError('$title') || _looksLikeError('$content')) {
+      final info = AppErrorInfo.from('$content $title');
+      title = info.title;
+      content = info.message;
+    }
     var actions = <Widget>[];
     for (var action in message['actions']) {
       if (action['callback'] is! JSInvokable) {
@@ -146,11 +159,11 @@ mixin class JsUiApi {
       title: title,
       image: imageUrl,
       imageData: imageData,
-      onConfirm: (v) {
+      onConfirm: (v) async {
         if (func != null) {
-          var res = func.call([v]);
+          var res = await func.call([v]);
           if (res != null) {
-            return res.toString();
+            return AppErrorInfo.from(res).title;
           } else {
             result = v;
           }
@@ -210,17 +223,15 @@ class _JSCallbackButtonState extends State<_JSCallbackButton> {
     if (isLoading) {
       return;
     }
-    var res = widget.callback.call([]);
-    if (res is Future) {
-      setState(() {
-        isLoading = true;
-      });
-      await res;
-      setState(() {
-        isLoading = false;
-      });
+    setState(() => isLoading = true);
+    try {
+      await widget.callback.call([]);
+      if (mounted) widget.onCallbackFinished?.call();
+    } catch (error) {
+      if (mounted) context.showError(error: error);
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
-    widget.onCallbackFinished?.call();
   }
 
   @override

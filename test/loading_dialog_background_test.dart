@@ -1,4 +1,3 @@
-import 'package:venera/utils/translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +51,7 @@ void main() {
   );
 
   testWidgets(
-    'a minimized failure stays selectable and copyable in the task center',
+    'a minimized failure copies only its error summary',
     (tester) async {
       final context = await mount(tester);
       final controller = showLoadingDialog(
@@ -86,14 +85,11 @@ void main() {
       showBackgroundTask(context, controller.task!);
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsNothing);
-      final details = find.text('Diagnostic details'.tl);
-      await tester.ensureVisible(details);
-      await tester.tap(details);
-      await tester.pumpAndSettle();
-      expect(find.byType(SelectableText), findsWidgets);
+      expect(find.text('Diagnostic details'), findsNothing);
+      expect(find.textContaining('Comic title: disk full'), findsNothing);
       await tester.tap(find.byKey(const Key('background-task-copy-errors')));
       await tester.pump();
-      expect(copied, 'Comic title: disk full');
+      expect(copied, AppErrorInfo.from('Comic title: disk full').summary);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

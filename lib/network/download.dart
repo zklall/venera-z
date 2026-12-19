@@ -51,7 +51,7 @@ abstract class DownloadTask with ChangeNotifier {
           ? 'Cancelling...'
           : queued
           ? 'Queued'
-          : message,
+          : isError ? AppErrorInfo.from(message).title : message,
     );
     if (isError && !task.cancelRequested) {
       task.onCancel = null;
