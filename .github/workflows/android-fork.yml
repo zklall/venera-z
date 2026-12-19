@@ -129,7 +129,7 @@ jobs:
         run: flutter pub get
 
       - name: Build phone release APK
-        run: flutter build apk --no-pub --release --target-platform "$FORK_ANDROID_PLATFORM" --split-per-abi
+        run: flutter build apk --release --target-platform "$FORK_ANDROID_PLATFORM" --split-per-abi
 
       - name: Verify APKs and record build details
         env:
