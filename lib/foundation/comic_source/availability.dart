@@ -358,8 +358,9 @@ class SourceCheckManager extends ChangeNotifier {
   final SourceCheckHistory _history;
 
   bool supports(ComicSource source) {
-    if (!forSearch)
+    if (!forSearch) {
       return source.loadComicInfo != null && source.loadComicPages != null;
+    }
     final data = source.searchPageData;
     return data?.loadPage != null || data?.loadNext != null;
   }
@@ -547,8 +548,9 @@ class SourceCheckBatch {
           for (final manager in [search, reading]) {
             if (task.cancelRequested) return;
             if (!identical(ComicSource.find(source.key), source) ||
-                !ComicSourceManager().isVisible(source.key))
+                !ComicSourceManager().isVisible(source.key)) {
               break;
+            }
             if (!manager.supports(source)) continue;
             final result = await manager.check(source, inBatch: true);
             verified = true;
