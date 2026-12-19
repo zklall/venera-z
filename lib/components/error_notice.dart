@@ -1,11 +1,12 @@
 part of 'components.dart';
 
 class ErrorNotice extends StatelessWidget {
-  const ErrorNotice({super.key, required this.error});
+  const ErrorNotice({super.key, required this.error, this.forSearch = false});
+  final bool forSearch;
   final Object error;
   @override
   Widget build(BuildContext context) {
-    final info = AppErrorInfo.from(error);
+    final info = AppErrorInfo.from(error, forSearch: forSearch);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

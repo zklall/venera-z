@@ -169,8 +169,8 @@ void main() {
     await tester.enterText(find.byType(TextField), '标题:1');
     await tester.tap(find.text('重新检测'));
     await tester.pumpAndSettle();
-    expect(source.queries, ['One Piece', '标题:1', '标题1']);
-    expect(find.text('已改用“标题1”重试'), findsOneWidget);
+    expect(source.queries, ['One Piece', '标题:1', '标题1', '标题', '1']);
+    expect(find.text('已改用“标题 / 1”重试'), findsOneWidget);
     expect(find.text('尚未检测', skipOffstage: false), findsOneWidget);
   });
 

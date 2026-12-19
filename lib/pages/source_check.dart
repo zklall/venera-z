@@ -294,7 +294,8 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
                         }),
                       ),
                     if (result.comic != null) Text(result.comic!.title),
-                    if (result.error != null) ErrorNotice(error: result.error!),
+                    if (result.error != null)
+                      ErrorNotice(error: result.error!, forSearch: manager.forSearch),
                     if (result.readable)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),

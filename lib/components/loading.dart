@@ -61,8 +61,10 @@ class NetworkError extends StatelessWidget {
     this.withAppbar = true,
     this.buttonText,
     this.action,
+    this.forSearch = false,
   });
 
+  final bool forSearch;
   final String message;
 
   final void Function()? retry;
@@ -76,7 +78,7 @@ class NetworkError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfe = CloudflareException.fromString(message);
-    final info = AppErrorInfo.from(message);
+    final info = AppErrorInfo.from(message, forSearch: forSearch);
     Widget body = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

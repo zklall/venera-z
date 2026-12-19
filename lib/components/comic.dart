@@ -979,7 +979,10 @@ class ComicList extends StatefulWidget {
     this.controller,
     this.refreshHandlerCallback,
     this.enablePageStorage = false,
+    this.forSearch = false,
   });
+
+  final bool forSearch;
 
   final Future<Res<List<Comic>>> Function(int page)? loadPage;
 
@@ -1209,6 +1212,7 @@ class ComicListState extends State<ComicList> {
       } else {
         while (mounted && _data[page] == null) {
           await _fetchNext();
+          if (_error != null) break;
         }
         if (mounted) setState(() {});
       }
@@ -1223,6 +1227,10 @@ class ComicListState extends State<ComicList> {
 
   Future<void> _fetchNext() async {
     var res = await widget.loadNext!(_nextUrl);
+    if (res.error) {
+      _error = res.errorMessage;
+      return;
+    }
     _data[_data.length + 1] = res.data;
     if (res.subData == null) {
       _maxPage = _data.length;
@@ -1247,6 +1255,7 @@ class ComicListState extends State<ComicList> {
             child: NetworkError(
               withAppbar: false,
               message: _error!,
+              forSearch: widget.forSearch,
               retry: () {
                 setState(() {
                   _error = null;
@@ -1293,6 +1302,7 @@ class ComicListState extends State<ComicList> {
             child: NetworkError(
               withAppbar: false,
               message: _error!,
+              forSearch: widget.forSearch,
               retry: () {
                 setState(() {
                   _error = null;
@@ -1335,7 +1345,9 @@ class ComicListState extends State<ComicList> {
                   children: [
                     const Icon(Icons.error_outline),
                     const SizedBox(width: 8),
-                    Expanded(child: ErrorNotice(error: _error!)),
+                    Expanded(
+                      child: ErrorNotice(error: _error!, forSearch: widget.forSearch),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),

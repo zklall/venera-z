@@ -1,5 +1,8 @@
 {
   "zh_CN": {
+    "This source could not complete the search": "这个漫画源搜索失败",
+    "Try a shorter keyword or search another source.": "试试更短的关键词，或换一个漫画源搜索。",
+    "Sign in to this source and search again.": "请登录这个漫画源后重新搜索。",
     "Check all sources": "全部检测",
     "Checking @done/@total": "检测中 @done/@total",
     "Checked @total · @failed with errors · @pending unverified": "已检测 @total 个源，@failed 个异常，@pending 个待验证",
@@ -895,6 +898,9 @@
     "Update Venera Z or the source extension, then try again.": "请更新 Venera Z 或漫画源扩展后重试。"
   },
   "zh_TW": {
+    "This source could not complete the search": "這個漫畫源搜尋失敗",
+    "Try a shorter keyword or search another source.": "試試更短的關鍵字，或換一個漫畫源搜尋。",
+    "Sign in to this source and search again.": "請登入這個漫畫源後重新搜尋。",
     "Check all sources": "全部檢測",
     "Checking @done/@total": "檢測中 @done/@total",
     "Checked @total · @failed with errors · @pending unverified": "已檢測 @total 個來源，@failed 個異常，@pending 個待驗證",

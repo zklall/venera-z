@@ -156,6 +156,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
     }
     final session = _session!;
     return ComicList(
+      forSearch: true,
       key: Key(text + options.toString() + sourceKey),
       errorLeading: AppSearchBar(
         controller: controller,

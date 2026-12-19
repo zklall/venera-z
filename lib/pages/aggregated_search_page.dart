@@ -148,6 +148,7 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final info = error == null ? null : AppErrorInfo.from(error!, forSearch: true);
     return InkWell(
       onTap: () {
         context.to(
@@ -192,10 +193,8 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
           else if (error != null || comics == null || comics!.isEmpty)
             ListTile(
               leading: Icon(error == null ? Icons.search_off : Icons.error_outline),
-              title: Text(error == null
-                  ? 'No search results found'.tl
-                  : AppErrorInfo.from(error!).title),
-              subtitle: error == null ? null : Text(AppErrorInfo.from(error!).message),
+              title: Text(info?.title ?? 'No search results found'.tl),
+              subtitle: info == null ? null : Text(info.message),
               trailing: error == null ? null : IconButton(
                 tooltip: 'Retry'.tl,
                 icon: const Icon(Icons.refresh),

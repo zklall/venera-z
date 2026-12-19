@@ -46,7 +46,12 @@ class AppErrorInfo {
     return int.tryParse(_status.firstMatch(error.toString())?.group(1) ?? '');
   }
 
-  factory AppErrorInfo.from(Object error) {
+  static const _searchFailed = AppErrorInfo(
+    'This source could not complete the search',
+    'Try a shorter keyword or search another source.',
+  );
+
+  factory AppErrorInfo.from(Object error, {bool forSearch = false}) {
     final raw = error.toString();
     final text = raw.toLowerCase();
     final status = statusCode(error);
@@ -218,6 +223,9 @@ class AppErrorInfo {
         'Download the update again. If verification still fails, download the APK from the app release page.',
       );
     }
+    if (forSearch && (status == 404 || status == 400 || status == 422)) {
+      return _searchFailed;
+    }
     if (status == 400 || status == 422) {
       return const AppErrorInfo(
         'The website could not process this request',
@@ -230,6 +238,12 @@ class AppErrorInfo {
         text.contains('请先登录') ||
         text.contains('login expired') ||
         text == 'not login') {
+      if (forSearch) {
+        return const AppErrorInfo(
+          'Sign-in required',
+          'Sign in to this source and search again.',
+        );
+      }
       return const AppErrorInfo(
         'Sign-in required',
         'Your sign-in may have expired. Sign in again; for WebDAV, check the saved username and password.',
@@ -380,6 +394,9 @@ class AppErrorInfo {
         'Operation cancelled',
         'You can start it again when ready.',
       );
+    }
+    if (forSearch) {
+      return _searchFailed;
     }
     return const AppErrorInfo(
       'Operation could not be completed',
