@@ -8,33 +8,80 @@ on:
       release_tag:
         required: true
         type: string
+      signature_block:
+        description: Public APK v2/v3 signing block for an offline-signed build
+        type: string
+      signed_sha256:
+        description: SHA-256 of the final signed APK
+        type: string
+        required: true
 permissions:
   contents: write
   actions: read
 jobs:
   attach:
     runs-on: ubuntu-22.04
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      SIGNED_SHA256: ${{ inputs.signed_sha256 }}
     steps:
-      - name: Check build commit against release tag
+      - name: Check build commit against the release draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SIGNED_SHA256" =~ ^[0-9a-f]{64}$ ]]
           run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID")"
-          tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)"
-          test "$(jq -r .head_sha <<< "$run")" = "$tag_sha"
           test "$(jq -r .path <<< "$run")" = '.github/workflows/android-fork.yml'
           test "$(jq -r .conclusion <<< "$run")" = success
+          test "$(jq -r .head_branch <<< "$run")" = master
+          test "$(jq -r .event <<< "$run")" = workflow_dispatch
+          draft="$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json targetCommitish,isDraft,assets)"
+          test "$(jq -r .isDraft <<< "$draft")" = true
+          test "$(jq '.assets|length' <<< "$draft")" = 0
+          test "$(jq -r .head_sha <<< "$run")" = "$(jq -r .targetCommitish <<< "$draft")"
       - uses: actions/download-artifact@v4
         with:
-          name: android-fork-arm64-v8a-apk
+          name: android-fork-arm64-v8a-${{ inputs.signature_block && 'unsigned-apk' || 'apk' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.source_run_id }}
           path: outputs
-      - name: Attach APK to existing release
+      - name: Apply offline signature and verify APK identity
+        env:
+          SIGNATURE_BLOCK: ${{ inputs.signature_block }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, os, struct, zipfile
+          from pathlib import Path
+
+          source, = Path("outputs").glob("*.apk")
+          data = source.read_bytes()
+          version = os.environ["RELEASE_TAG"][1:]
+          block = base64.b64decode(os.environ["SIGNATURE_BLOCK"], validate=True)
+          if block:
+              # Offline apksigner uses --alignment-preserved true --v1-signing-enabled false.
+              # The public signing block precedes the unchanged ZIP central directory.
+              with zipfile.ZipFile(source) as apk:
+                  offset = apk.start_dir
+              assert data[-22:-18] == b"PK\x05\x06" and data[-2:] == bytes(2)
+              assert struct.unpack_from("<I", data, len(data)-6)[0] == offset
+              assert block.endswith(b"APK Sig Block 42")
+              data = data[:offset] + block + data[offset:-6] + struct.pack("<I", offset + len(block)) + data[-2:]
+          assert hashlib.sha256(data).hexdigest() == os.environ["SIGNED_SHA256"]
+          Path(f"Venera-Z-{version}-arm64-v8a.apk").write_bytes(data)
+          PY
+          signer="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$signer" verify --print-certs Venera-Z-*.apk > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 478fe5e2fd6c6d869c7476fdeb2d7a109bec98ad738cb2f4d6edba3bd08597c8' cert.txt
+          "$(dirname "$signer")/aapt" dump badging Venera-Z-*.apk > badging.txt
+          grep -F "package: name='com.github.zklall.venera.prime' " badging.txt | grep -F "versionName='${RELEASE_TAG#v}'"
+          grep -Fx "native-code: 'arm64-v8a'" badging.txt
+          sha256sum Venera-Z-*.apk
+      - name: Attach signed APK to the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" outputs/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$RELEASE_TAG" Venera-Z-*.apk --repo "$GITHUB_REPOSITORY"
