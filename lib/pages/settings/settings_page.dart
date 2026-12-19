@@ -64,7 +64,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   final categories = <String>[
     "Browsing and search",
-    "Reading",
+    "Reader settings",
     "Appearance",
     "Local Favorites",
     "App and data",

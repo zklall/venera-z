@@ -142,6 +142,7 @@ class _AppSettingsState extends State<AppSettings> {
               }
             } catch (error) {
               loadingDialog.fail(error);
+              if (context.mounted) context.showError(error: error);
             } finally {
               loadingDialog.close();
             }
@@ -226,7 +227,7 @@ class _AppSettingsState extends State<AppSettings> {
               controller.fail(error);
               Log.error('Import data', error, stack);
               if (context.mounted) {
-                context.showMessage(message: 'Failed to import data'.tl);
+                context.showError(error: error);
               }
             } finally {
               await cacheFile.deleteIgnoreError();

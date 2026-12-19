@@ -953,7 +953,7 @@ class _BodyState extends State<_Body> {
           await handleAddSource(address);
           return;
         }
-        throw 'This file is a source list. Add its repository link instead.'.tl;
+        throw const FormatException('Source list without repository link');
       }
       var fileName = file.name;
       var bytes = await file.readAsBytes();

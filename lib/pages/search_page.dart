@@ -210,23 +210,14 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget buildEmpty() {
-    var msg = "No Search Sources".tl;
-    msg += '\n';
-    VoidCallback onTap;
-    if (ComicSource.isEmpty) {
-      msg += "Please add some sources".tl;
-      onTap = () {
-        context.to(() => ComicSourcePage());
-      };
-    } else {
-      msg += "Please check your settings".tl;
-      onTap = manageSearchSources;
-    }
-    return NetworkError(
-      message: msg,
-      retry: onTap,
+    final hasSources = ComicSource.visible().isNotEmpty;
+    return SourceSetupPrompt(
+      title: 'No Search Sources'.tl,
+      hasSources: hasSources,
       withAppbar: true,
-      buttonText: "Manage".tl,
+      onConfigure: !hasSources
+          ? () => context.to(() => ComicSourcePage())
+          : manageSearchSources,
     );
   }
 

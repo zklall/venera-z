@@ -212,7 +212,8 @@ jobs:
             test/background_task_overlay_test.dart test/loading_dialog_background_test.dart \
             test/app_update_service_test.dart test/download_background_task_test.dart \
             test/reader_page_margin_test.dart test/reader_book_spread_test.dart \
-            test/reader_rotation_test.dart test/reader_settings_test.dart test/reader_image_error_test.dart
+            test/reader_rotation_test.dart test/reader_settings_test.dart test/reader_image_error_test.dart \
+            test/settings_navigation_test.dart
 
       - name: Analyze source changes
         if: ${{ !cancelled() && (inputs.tests_only || steps.apk.outcome == 'success') }}
@@ -220,8 +221,8 @@ jobs:
           dart analyze --no-fatal-warnings \
             lib/foundation/app_error.dart lib/foundation/js_engine.dart \
             lib/foundation/comic_source/{availability,comic_source,parser,search}.dart \
-            lib/network/{copy_manga_limit,download}.dart lib/main.dart \
+            lib/network/{copy_manga_limit,download}.dart lib/main.dart lib/utils/io.dart \
             lib/foundation/app_update_service.dart lib/components/{components,js_ui,background_tasks}.dart \
             lib/pages/{local_comics_page,downloading_page,extension_catalog_page,settings/settings_page,reader/reader}.dart \
-            lib/pages/{aggregated_search_page,comic_source_page,search_result_page,source_check}.dart \
+            lib/pages/{aggregated_search_page,comic_source_page,search_result_page,source_check,search_page,explore_page,categories_page}.dart \
             test/{comic_source_ui,copy_manga_limit,source_search}_test.dart test/support/source_fixture.dart

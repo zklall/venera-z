@@ -34,7 +34,7 @@ class AppErrorInfo {
       _technical.hasMatch(text);
 
   static final _status = RegExp(
-    r'(?:^\s*|(?:search\s+failed|(?:invalid\s+)?status(?:\s*code)?|http(?:/\d(?:\.\d)?|\s+error)?|状态码|狀態碼|响应码|返回码)\s*(?:of\s+)?["\x27]?\s*[:=：]?\s*|["\x27]code["\x27]\s*:\s*)'
+    r'(?:^\s*(?=(?:210|[45]\d{2})(?:\s*$|\s*[:：-]|\s+[A-Za-z]))|(?:search\s+failed|(?:invalid\s+)?status(?:\s*code)?|http(?:/\d(?:\.\d)?|\s+error)?|状态码|狀態碼|响应码|返回码)\s*(?:of\s+)?["\x27]?\s*[:=：]?\s*|["\x27]code["\x27]\s*:\s*)'
     r'["\x27]?(210|[45]\d{2})(?!\d)',
     caseSensitive: false,
   );
@@ -84,7 +84,40 @@ class AppErrorInfo {
         'Update Venera Z or the source extension, then try again.',
       );
     }
+    if (text.contains('source list without repository link')) {
+      return const AppErrorInfo(
+        'Missing repository link',
+        'This file is a source list. Add its repository link instead.',
+      );
+    }
+    if (text.contains('no sample comics found')) {
+      return const AppErrorInfo(
+        'No sample comic found',
+        'Enter a comic ID from this source and run the check again.',
+      );
+    }
+    if (text.contains('does not support online reading')) {
+      return const AppErrorInfo(
+        'This source does not support online reading',
+        'Try another comic source.',
+      );
+    }
+    if (text.contains('no readable chapters') ||
+        text.contains('no comic pages') ||
+        text.contains('empty image response')) {
+      return const AppErrorInfo(
+        'No readable pages found',
+        'Try another chapter or check access on the source website.',
+      );
+    }
+    if (text.contains('local comic not found')) {
+      return const AppErrorInfo(
+        'Local comic not found',
+        'Check the storage folder and refresh the local library.',
+      );
+    }
     if (text.contains('invalid catalog url') ||
+        text.contains('invalid url config') ||
         text.contains('invalid or duplicate catalog url')) {
       return const AppErrorInfo(
         'Cannot add this source library',
@@ -172,7 +205,9 @@ class AppErrorInfo {
         'Your sign-in may have expired. Sign in again; for WebDAV, check the saved username and password.',
       );
     }
-    if (status == 402) {
+    if (status == 402 ||
+        text.contains('设备风控') ||
+        text.contains('device blocked')) {
       return const AppErrorInfo(
         'Access restricted by the website',
         'The website has restricted access to this content. Open the website to check your sign-in, reading allowance and access rights, then try again.',
@@ -270,6 +305,7 @@ class AppErrorInfo {
       );
     }
     if (text.contains('source not found') ||
+        text.contains('source is no longer available') ||
         text.contains('source is disabled')) {
       return const AppErrorInfo(
         'Comic source unavailable',

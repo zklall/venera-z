@@ -1,3 +1,4 @@
+import 'package:venera/utils/translations.dart';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -323,7 +324,7 @@ Future<FileSelectResult?> selectFile({required List<String> ext}) async {
     }
     if (!ext.contains(file.path.split(".").last)) {
       App.rootContext.showMessage(
-        message: "Invalid file type: ${file.path.split(".").last}",
+        message: 'Choose a file of type @types'.tlParams({'types': ext.join(', ')}),
       );
       return null;
     }

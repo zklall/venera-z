@@ -113,7 +113,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
 
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Reading".tl)),
+        SliverAppbar(title: Text("Reader settings".tl)),
         if (comicId != null && sourceKey != null)
           SliverMainAxisGroup(
             slivers: [

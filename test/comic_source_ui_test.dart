@@ -95,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('source-header-ui_fixture')));
     await tester.pumpAndSettle();
+    expect(find.text('可用性检测'), findsOneWidget);
     expect(find.text('检测阅读可用性'), findsOneWidget);
     final tile = find.widgetWithText(ListTile, '检测搜索可用性');
     await tester.tap(find.descendant(of: tile, matching: find.byType(TextButton)));
@@ -123,6 +124,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('添加漫画源'), findsOneWidget);
     expect(find.text('从链接添加'), findsOneWidget);
     expect(find.text('导入文件'), findsOneWidget);
     expect(find.text('Mihon'), findsNothing);

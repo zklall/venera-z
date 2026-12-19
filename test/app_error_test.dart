@@ -134,6 +134,47 @@ void main() {
     );
   });
 
+  testWidgets('details contain advice without the server response', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showAppErrorDetails(context, 'status=403 body: secret'),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('The website refused access'), findsOneWidget);
+    expect(find.textContaining('secret'), findsNothing);
+    expect(find.byType(SelectableText), findsNothing);
+  });
+
+  testWidgets('empty sources offer setup without a network error', (
+    tester,
+  ) async {
+    var configured = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SourceSetupPrompt(
+          title: 'No Search Sources',
+          hasSources: false,
+          onConfigure: () => configured = true,
+        ),
+      ),
+    );
+    expect(find.text('No Search Sources'), findsOneWidget);
+    await tester.tap(find.text('Add sources'));
+    expect(configured, isTrue);
+  });
+
   testWidgets('raw errors are absent from the recovery page', (tester) async {
     const raw =
         'TypeError: cannot read property name of undefined\nat loadInfo (CopyManga:717:35)';

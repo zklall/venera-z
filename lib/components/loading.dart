@@ -1,5 +1,58 @@
 part of 'components.dart';
 
+/// An unconfigured page is a setup action, not a failed network request.
+class SourceSetupPrompt extends StatelessWidget {
+  const SourceSetupPrompt({
+    super.key,
+    required this.title,
+    required this.hasSources,
+    required this.onConfigure,
+    this.withAppbar = false,
+  });
+
+  final String title;
+  final bool hasSources;
+  final VoidCallback onConfigure;
+  final bool withAppbar;
+
+  @override
+  Widget build(BuildContext context) {
+    final prompt = Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.library_books_outlined,
+              size: 36,
+              color: context.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: Icon(hasSources ? Icons.tune : Icons.add),
+              onPressed: onConfigure,
+              label: Text(hasSources ? 'Choose sources'.tl : 'Add sources'.tl),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Material(
+      child: withAppbar
+          ? Column(
+              children: [
+                const Appbar(title: Text('')),
+                Expanded(child: prompt),
+              ],
+            )
+          : prompt,
+    );
+  }
+}
+
 class NetworkError extends StatelessWidget {
   const NetworkError({
     super.key,

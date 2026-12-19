@@ -94,6 +94,9 @@ void main() {
       await fixture.settle(tester);
       await tester.tapAt(const Offset(500, 300));
       await fixture.settle(tester);
+      expect(find.text('Spread'.tl), findsOneWidget);
+      expect(find.text('Margins'.tl), findsOneWidget);
+      expect(find.text('Rotate'.tl), findsOneWidget);
       Future<void> checkAlignment() async {
         await tester.tap(find.byKey(const Key('reader-spread-options')));
         await tester.pumpAndSettle();

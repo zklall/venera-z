@@ -19,7 +19,7 @@ class RestrictedImage extends ImageProvider<RestrictedImage> {
 
 void main() {
   testWidgets(
-    'reader keeps raw image failure collapsed and uses simplified Chinese',
+    'reader hides raw image failures and uses simplified Chinese',
     (tester) async {
       await ensureTestTranslations();
       appdata.settings['language'] = 'zh-CN';
@@ -33,9 +33,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('网站限制了内容访问'), findsOneWidget);
       expect(find.text('Invalid Status Code: 402'), findsNothing);
-      await tester.tap(find.text('诊断详情'));
-      await tester.pumpAndSettle();
-      expect(find.text('Invalid Status Code: 402'), findsOneWidget);
+      expect(find.text('诊断详情'), findsNothing);
+      expect(find.textContaining('登录状态'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
