@@ -134,6 +134,26 @@ void main() {
     );
   });
 
+  test(
+    'storage and backup failures explain recovery without disclosing paths',
+    () {
+      expect(
+        AppErrorInfo.from('Directory is not empty').title,
+        'Cannot use this folder',
+      );
+      final backup = AppErrorInfo.from(
+        'FormatException: Backup is missing /private/db',
+      );
+      expect(backup.title, 'The backup is incomplete or damaged');
+      expect(backup.summary, isNot(contains('/private/db')));
+      expect(
+        AppErrorInfo.from('Bad state: No sample comics found.').title,
+        'No sample comic found',
+      );
+      expect(AppErrorInfo.statusCode('402/800'), isNull);
+    },
+  );
+
   testWidgets('details contain advice without the server response', (
     tester,
   ) async {

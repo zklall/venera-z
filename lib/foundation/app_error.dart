@@ -167,6 +167,36 @@ class AppErrorInfo {
         'Grant file access or choose a folder the app can read and write.',
       );
     }
+    if (text == 'directory is not empty' ||
+        text.contains('new storage path cannot be inside') ||
+        text == 'directory does not exist') {
+      return const AppErrorInfo(
+        'Cannot use this folder',
+        'Choose an existing, empty folder outside the current library.',
+      );
+    }
+    if (text == 'storage path change already in progress') {
+      return const AppErrorInfo(
+        'Moving the library',
+        'Wait for the current move to finish.',
+      );
+    }
+    if (text.contains('finish or cancel downloads before changing')) {
+      return const AppErrorInfo(
+        'Downloads in progress',
+        'Please finish or cancel downloads before changing the storage path',
+      );
+    }
+    if (text.contains('backup manifest') ||
+        text.contains('backup is missing') ||
+        text.contains('backup appdata') ||
+        text.contains('failed integrity_check') ||
+        text.contains('backup contains a symbolic link')) {
+      return const AppErrorInfo(
+        'The backup is incomplete or damaged',
+        'Choose a different backup or export it again on the original device.',
+      );
+    }
     if (text.contains('invalid webdav configuration')) {
       return const AppErrorInfo(
         'Sync settings are incomplete',

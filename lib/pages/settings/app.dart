@@ -65,10 +65,14 @@ class _AppSettingsState extends State<AppSettings> {
               final res = await ImportComic.withLibraryLock(
                 () => LocalManager().setNewPath(result!),
               );
-              if (res != null) loadingDialog.fail(res);
+              if (res != null) {
+                loadingDialog.fail(res);
+                if (context.mounted) context.showError(error: res);
+                return;
+              }
               if (!context.mounted) return;
-              context.showMessage(message: res ?? "Path set successfully".tl);
-              if (res == null) setState(() {});
+              context.showMessage(message: "Path set successfully".tl);
+              setState(() {});
             } catch (error) {
               loadingDialog.fail(error);
               if (context.mounted) {
@@ -626,19 +630,19 @@ class _LogsPageState extends State<LogsPage> {
                 position: position,
                 items: [
                   PopupMenuItem(
-                    child: Text("all"),
+                    child: Text("All".tl),
                     onTap: () => setState(() => logLevelToShow = "all"),
                   ),
                   PopupMenuItem(
-                    child: Text("info"),
+                    child: Text("App activity".tl),
                     onTap: () => setState(() => logLevelToShow = "info"),
                   ),
                   PopupMenuItem(
-                    child: Text("warning"),
+                    child: Text("Warnings".tl),
                     onTap: () => setState(() => logLevelToShow = "warning"),
                   ),
                   PopupMenuItem(
-                    child: Text("error"),
+                    child: Text("Errors".tl),
                     onTap: () => setState(() => logLevelToShow = "error"),
                   ),
                 ],
@@ -672,7 +676,7 @@ class _LogsPageState extends State<LogsPage> {
                     },
                   ),
                   PopupMenuItem(
-                    child: Text("Export".tl),
+                    child: Text("Export diagnostic log".tl),
                     onTap: () => saveLog(Log().toString()),
                   ),
                 ],
@@ -1028,7 +1032,6 @@ class _WebdavSettingState extends State<_WebdavSetting> {
                         appdata.writeImplicitData();
                         appdata.saveData(false);
                         context.showError(error: testResult.errorMessage!);
-                        context.showMessage(message: "Saved Failed".tl);
                       } else {
                         appdata.saveData(false);
                         context.showMessage(message: "Saved".tl);

@@ -522,57 +522,40 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
       child = SliverToBoxAdapter(
         child: GlassCard(
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: ListTile(
-            leading: const Icon(Icons.sync),
-            title: Text('Sync Data'.tl),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (DataSync().lastError != null)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      showAppErrorDetails(
-                        App.rootContext,
-                        DataSync().lastError!,
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: Colors.red,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 4),
-                          Text('Error'.tl, style: ts.s12),
-                        ],
-                      ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('WebDAV sync'.tl, style: Theme.of(context).textTheme.titleMedium),
+                    Wrap(
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.cloud_upload_outlined),
+                          label: Text('Upload'.tl),
+                          onPressed: () => DataSync().uploadData(force: true),
+                        ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.cloud_download_outlined),
+                          label: Text('Download'.tl),
+                          onPressed: () => DataSync().downloadData(),
+                        ),
+                      ],
                     ),
-                  ).paddingRight(4),
-                IconButton(
-                  tooltip: 'Upload'.tl,
-                  icon: const Icon(Icons.cloud_upload_outlined),
-                  onPressed: () async {
-                    DataSync().uploadData(force: true);
-                  },
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Download'.tl,
-                  icon: const Icon(Icons.cloud_download_outlined),
-                  onPressed: () async {
-                    DataSync().downloadData();
-                  },
-                ),
+                if (DataSync().lastError case final error?)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.error_outline, color: context.colorScheme.error),
+                    title: Text(AppErrorInfo.from(error).title),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showAppErrorDetails(context, error),
+                  ),
               ],
             ),
           ),

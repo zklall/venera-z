@@ -52,7 +52,7 @@ class _DownloadingPageState extends State<DownloadingPage> {
   @override
   Widget build(BuildContext context) {
     return PopUpWidgetScaffold(
-      title: "",
+      title: "Download queue".tl,
       body: ListView.builder(
         itemCount: LocalManager().downloadingTasks.length + 1,
         itemBuilder: (BuildContext context, int i) {
@@ -71,13 +71,15 @@ class _DownloadingPageState extends State<DownloadingPage> {
   }
 
   Widget buildTop() {
-    int speed = 0;
-    if (LocalManager().downloadingTasks.isNotEmpty) {
-      speed = LocalManager().downloadingTasks.first.speed;
+    final first = LocalManager().downloadingTasks.firstOrNull;
+    if (first == null) {
+      return Padding(
+        padding: const EdgeInsets.all(32),
+        child: Center(child: Text('No active downloads'.tl)),
+      );
     }
-    var first = LocalManager().downloadingTasks.firstOrNull;
     return Container(
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -88,30 +90,33 @@ class _DownloadingPageState extends State<DownloadingPage> {
       ),
       child: Row(
         children: [
-          if (first?.isPaused == true && first?.isError != true)
-            Text("Paused".tl, style: ts.s18.bold)
-          else if (first?.isError == true)
-            Text("Error".tl, style: ts.s18.bold)
-          else
-            Text("${bytesToReadableString(speed)}/s", style: ts.s18.bold),
-          const Spacer(),
-          if (first?.isPaused == true || first?.isError == true)
+          Expanded(
+            child: Text(
+              first.isError
+                  ? 'Download failed'.tl
+                  : first.isPaused
+                  ? 'Paused'.tl
+                  : '${bytesToReadableString(first.speed)}/s',
+              style: ts.s18.bold,
+            ),
+          ),
+          if (first.isPaused || first.isError)
             OutlinedButton(
               child: Row(
                 children: [
                   Icon(
-                    first?.isError == true ? Icons.refresh : Icons.play_arrow,
+                    first.isError ? Icons.refresh : Icons.play_arrow,
                     size: 18,
                   ),
                   const SizedBox(width: 4),
-                  Text((first?.isError == true ? "Retry" : "Start").tl),
+                  Text((first.isError ? "Retry" : "Start").tl),
                 ],
               ),
               onPressed: () {
-                first!.resume();
+                first.resume();
               },
             )
-          else if (first != null)
+          else
             OutlinedButton(
               child: Row(
                 children: [
@@ -172,13 +177,13 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 136,
+      constraints: const BoxConstraints(minHeight: 136),
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: Row(
         children: [
           Container(
             width: 82,
-            height: double.infinity,
+            height: 120,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               color: context.colorScheme.primaryContainer,
@@ -214,9 +219,6 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
                       ),
                     MenuButton(
                       entries: [
-                        if (task.isError)
-                          MenuEntry(icon: Icons.info_outline, text: 'Details'.tl,
-                            onClick: () => showAppErrorDetails(context, task.message)),
                         MenuEntry(
                           icon: Icons.close,
                           text: "Cancel".tl,
@@ -235,9 +237,25 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
                     ),
                   ],
                 ),
-                const Spacer(),
-                if (!widget.task.isPaused || widget.task.isError)
-                  Text(widget.task.isError ? AppErrorInfo.from(widget.task.message).title : widget.task.message, style: ts.s12, maxLines: 3),
+                if (task.isError)
+                  InkWell(
+                    onTap: () => showAppErrorDetails(context, task.message),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            AppErrorInfo.from(task.message).title,
+                            style: ts.s12.copyWith(
+                              color: context.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ),
+                  )
+                else if (!task.isPaused)
+                  Text(task.message.tl, style: ts.s12, maxLines: 3),
                 const SizedBox(height: 4),
                 LinearProgressIndicator(value: widget.task.progress),
                 const SizedBox(height: 8),
